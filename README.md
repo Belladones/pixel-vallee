@@ -1,25 +1,66 @@
 # Pixel Vallée
 
-Application web personnelle en français. Ouvrir `index.html` dans un navigateur récent ou démarrer un serveur local à la racine du dépôt.
+Gestion de projets, Kanban, notes illustrées et agenda hebdomadaire avec un compagnon en pixel art. Jira et Teams restent des simulations sans connexion à Microsoft ou Atlassian.
+
+## Démarrage local
+
+Installer Node.js 24 avec npm. Depuis le dossier du dépôt, exécuter
 
 ```sh
-python3 -m http.server 8765 --bind 127.0.0.1
+npm ci
+npm test
+npm start
 ```
 
-[Accéder à Pixel Vallée en local](http://127.0.0.1:8765/)
+Ouvrir [Pixel Vallée](http://127.0.0.1:8780). Le fichier HTML seul ne suffit plus. Le premier accès initialise les exemples. SQLite conserve les données dans `data/pixel.db`. Le serveur ne lit pas les anciennes sauvegardes IndexedDB. Garder la version autonome pour consulter ces données.
 
-## Découvrir l’application
+## Architecture
 
-- **Projets** — créer un projet, ouvrir ses notes, joindre des images et convertir une note en mission.
-- **Agenda** — changer de semaine et déplacer un bloc de travail sur une heure libre.
-- **Jira et Teams** — simulations locales avec exemples fictifs. Aucun appel à Atlassian ou Microsoft et aucun envoi d’invitation.
-- **Chambre** — choisir un refuge et un compagnon. Activer Aménager pour déplacer les meubles.
-- **Boutique** — une première validation rapporte 20 points. Rouvrir et terminer une seconde fois la même mission ne rapporte rien.
+- **Front** — `index.html`, `style.css`, `app.js` et `client.js`. Le serveur `front.js` ne sert que ces fichiers et relaie les appels API sur la même origine.
+- **API** — `api.js` authentifie la clé, contrôle la révision et valide les données avec `schema.js`. `store.js` fournit les pilotes SQLite et PostgreSQL.
+- **Déploiement séparé** — lancer `npm run api` puis `npm run front` dans deux terminaux. Configurer API_URL sur le front si l’API change de machine. Garder l’API sur un réseau interne.
+- **Configuration** — copier `env.example` dans `.env`. Les valeurs sont lues au démarrage. HOST, PORT, API_HOST et API_PORT règlent les écoutes. SQLITE_FILE détermine le fichier local. DATABASE_URL active PostgreSQL. DB_POOL borne les connexions par instance. MAX_BYTES limite chaque requête et chaque espace à 12 Mo par défaut.
 
-## Données
+## Accès et production
 
-Le navigateur enregistre les données et les images dans IndexedDB sur cet appareil. Utiliser la même adresse et le même navigateur pour les retrouver. Une ouverture directe par fichier peut limiter le stockage selon le navigateur. Éviter les modifications simultanées dans plusieurs onglets. Effacer les données du site supprime les sauvegardes. Aucun serveur de synchronisation ni compte utilisateur. Les polices sont chargées depuis Google Fonts.
+En local, sans clé, toute personne ayant accès au serveur local partage le même espace. Ne pas exposer ce mode sur Internet. En production ou sur une interface réseau ouverte, définir WORKSPACE_KEYS sur l’API. Chaque nom stable identifie un espace indépendant. Ses utilisateurs partagent la clé et tous les droits sur cet espace. La clé reste en mémoire dans l’onglet. La régénérer sous le même nom pour la remplacer. Utiliser le nom local pour conserver l’accès aux données du mode sans clé.
 
-## Vérification manuelle
+Générer deux valeurs distinctes en exécutant deux fois
 
-Créer une note depuis une réunion, la transformer en mission, choisir un créneau et recharger la page. Contrôler le lien de la note et le créneau. Terminer la mission, acheter une décoration, déplacer un meuble et recharger à nouveau pour vérifier le solde et la chambre.
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Dans `.env`, remplacer les deux indications suivantes par ces valeurs.
+
+```dotenv
+WORKSPACE_KEYS='{"perso":"PREMIERE_VALEUR"}'
+POSTGRES_PASSWORD=DEUXIEME_VALEUR
+```
+
+Avec Docker Compose, lancer le front, PostgreSQL et deux instances API
+
+```sh
+docker compose up --build --scale api=2
+```
+
+Le front est publié en boucle locale. Pour un hébergement distant, placer un proxy HTTPS avec limitation de débit devant lui. Configurer un répartiteur pour les réplicas API si nécessaire. Toutes les instances API doivent partager la même base PostgreSQL et les mêmes clés. Dimensionner le nombre de connexions selon DB_POOL × nombre de réplicas. Sauvegarder la base avant toute migration. Ne jamais publier .env ni le dossier data.
+
+## Contrat HTTP
+
+- GET /api/health vérifie la connexion SQL.
+- GET /api/v1/workspace renvoie version et data. Un espace vide a la version 0.
+- GET /api/v1/workspace/tasks lit une collection. Les autres noms sont projects, goals, meetings, notes, slots, state, objects, favorite, project et paused.
+- PATCH /api/v1/workspace accepte du JSON avec la version lue et les sections modifiées. La première écriture doit inclure toutes les sections. Exemple après initialisation
+
+```json
+{"version":1,"changes":{"paused":true}}
+```
+
+Utiliser Authorization avec Bearer suivi de la clé si activée. Une écriture concurrente renvoie 409. Copier les changements non enregistrés avant de recharger. Les erreurs 401, 413 et 422 indiquent respectivement un défaut d’accès, une taille excessive ou des données invalides.
+
+## Limites
+
+Le stockage est versionné par espace. Les modifications d’une collection envoient la collection complète. Les images sont incorporées en base64. Les liens entre notes et missions utilisent les positions dans les listes. Les points sont calculés dans le navigateur. Ce modèle convient à un usage personnel ou à de petits espaces de confiance. Pour de plus gros volumes, prévoir des tables par entité, des identifiants stables et un stockage objet pour les images. Il n’y a pas d’édition collaborative en direct.
+
+Les tests utilisent SQLite en mémoire. Pour tester PostgreSQL, définir TEST_DATABASE_URL vers une base de test dédiée avant npm test. Les tests y créent des espaces de test.

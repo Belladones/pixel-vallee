@@ -1,0 +1,50 @@
+services:
+  front:
+    build: .
+    command: ["node", "front.js"]
+    environment:
+      HOST: 0.0.0.0
+      API_URL: http://api:8781
+    ports:
+      - "127.0.0.1:${PORT:-8780}:8780"
+    depends_on:
+      api:
+        condition: service_healthy
+  api:
+    build: .
+    command: ["node", "api.js"]
+    environment:
+      API_HOST: 0.0.0.0
+      DATABASE_URL: postgres://pixel:${POSTGRES_PASSWORD:?password required}@db:5432/pixel
+      WORKSPACE_KEYS: ${WORKSPACE_KEYS:?keys required}
+      DB_POOL: ${DB_POOL:-8}
+      MAX_BYTES: ${MAX_BYTES:-12000000}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8781/api/health').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: pixel
+      POSTGRES_USER: pixel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?password required}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pixel -d pixel"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+volumes:
+  database:

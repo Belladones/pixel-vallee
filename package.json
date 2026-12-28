@@ -1,0 +1,22 @@
+{
+  "name": "pixel-vallee",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env start.js",
+    "api": "node --env-file-if-exists=.env api.js",
+    "front": "node --env-file-if-exists=.env front.js",
+    "test": "node --test *.test.js"
+  },
+  "dependencies": {
+    "pg": "^8.16.3",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2"
+  }
+}
