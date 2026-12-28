@@ -66,3 +66,11 @@ Utiliser Authorization avec Bearer suivi de la clé si activée. Une écriture c
 Le stockage est versionné par espace. Les modifications d’une collection envoient la collection complète. Les images sont incorporées en base64. Les liens entre notes et missions utilisent les positions dans les listes. Les points sont calculés dans le navigateur. Ce modèle convient à un usage personnel ou à de petits espaces de confiance. Pour de plus gros volumes, prévoir des tables par entité, des identifiants stables et un stockage objet pour les images. Il n’y a pas d’édition collaborative en direct.
 
 Les tests utilisent SQLite en mémoire. Pour tester PostgreSQL, définir TEST_DATABASE_URL vers une base de test dédiée avant npm test. Les tests y créent des espaces de test.
+
+## Aménager les chambres
+
+Dans **Chambre → Aménager**, faire glisser un élément à la souris ou au doigt. Pour déplacer un objet masqué, choisir son nom dans la liste puis toucher sa destination. Les flèches permettent un réglage fin. **Pivoter** tourne les meubles compatibles et **Autre mur** déplace les décorations murales. **Annuler** restaure le dernier déplacement avec les accessoires.
+
+Chaque univers possède son propre agencement de 29 éléments, avec quatre décorations supplémentaires en boutique. Les achats sont communs aux trois chambres. Les petits objets peuvent se poser sur les meubles et les suivre. Les murs, le sol et les effets d’ambiance font partie du décor fixe. Les objets peuvent se superposer.
+
+Une sauvegarde antérieure conserve les positions de ses meubles dans les trois univers. Les changements suivants sont enregistrés séparément dans `state.layouts`.

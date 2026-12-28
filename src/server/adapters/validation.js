@@ -77,6 +77,21 @@ const fields = {
     owned: choices,
     on: choices,
     scarf: flag,
+    layouts: z
+      .array(
+        z
+          .array(
+            z.object({
+              x: id.max(144),
+              y: id.max(144),
+              rot: flag,
+              side: z.union([z.literal(-1), z.literal(1)]).optional(),
+            }),
+          )
+          .max(64),
+      )
+      .length(3)
+      .optional(),
   }),
   objects: z
     .array(

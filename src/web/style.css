@@ -1290,3 +1290,14 @@ footer {
   background: light-dark(#f5ebef, #161117);
   z-index: 6;
 }
+#pixelProjets .heroText {
+ top: 4%;
+ right: 4%;
+ font: 800 clamp(11px,1.3cqw,16px)/1.2 system-ui,sans-serif;
+ letter-spacing: .06em;
+ background: #271d32cc;
+ border-radius: 20px;
+ padding: 6px 12px;
+}
+#pixelProjets #iso {image-rendering:pixelated;}
+#pixelProjets #statusPet {pointer-events:none}

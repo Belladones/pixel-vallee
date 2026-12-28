@@ -1,6 +1,7 @@
+import { interior } from "./interior.js";
 import { dims } from "../../domain/navigation.js";
 import { createCompanion } from "./companion.js";
-export function createScene({ ctx, bg, getTheme, getState, clean, animation }) {
+export function createScene({ ctx, bg, getTheme, clean, animation }) {
   let C = ctx;
   const dark = "#39284d",
     wood = "#955061",
@@ -202,119 +203,6 @@ export function createScene({ ctx, bg, getTheme, getState, clean, animation }) {
       r(x + w - 3, y + 3, 1, h, "#8778ff");
     }
   }
-  function worldSky() {
-    const sky = C.createLinearGradient(0, -40, 0, 180);
-    sky.addColorStop(0, pick("#5e9d9c", "#191541", "#27154d"));
-    sky.addColorStop(0.48, pick("#ffce93", "#8651bc", "#de4c95"));
-    sky.addColorStop(1, pick("#216059", "#ed91a7", "#443386"));
-    r(0, -40, 352, 300, sky);
-    for (let i = 0; i < 130; i++) {
-      const x = random(352),
-        y = random(139) - 40;
-      if (i % 9) r(x, y, 1, 1, "#ffefd6");
-      else star(x, y);
-    }
-    let sun = pick("#fff7ab", "#fff8d4", "#ff83b6");
-    glow(44, 13, 64, sun);
-    oval(44, 13, 24, 24, sun);
-    if (getTheme() === 1) {
-      oval(53, 5, 21, 21, "#43306d");
-      for (let i = 0; i < 6; i++) star(46 + random(20), random(25) - 5);
-    }
-    if (getTheme() === 2)
-      for (let j = 0; j < 6; j++)
-        r(18, 10 + 5 * j, 53, 1 + Math.floor(j / 3), "#8f377c");
-    for (let i = 0; i < 25; i++) {
-      const x = random(340),
-        y = random(70) - 20;
-      r(x, y, 10 + random(60), 2, "#ffddc548");
-      r(x + 4, y - 2, random(27), 2, "#fff6dc40");
-    }
-    for (let i = 0; i < 352; i++) {
-      const h =
-        45 +
-        Math.floor(10 * Math.sin(i / 15) + 12 * Math.cos(i / 27)) +
-        random(4);
-      r(i, h, 1, 242 - h, pick("#58877b", "#583879", "#894088"));
-    }
-    if (getTheme() === 0) {
-      for (let i = 0; i < 42; i++)
-        tree(random(366), 110 + random(70), 50 + random(73));
-      r(0, 148, 352, 120, "#388082");
-      for (let i = 0; i < 340; i++)
-        r(
-          random(352),
-          148 + random(102),
-          random(14) + 1,
-          1,
-          ["#96d4ab", "#215764", "#4fa594"][random(3)],
-        );
-      for (let i = 0; i < 2; i++) {
-        let x = i ? 343 : 6;
-        r(x - 6, 5, 13, 200, "#402a3f");
-        r(x - 4, 9, 5, 192, "#784043");
-        for (let j = 0; j < 15; j++)
-          bush(x + random(61) - 30, random(72) - 38, 16, j % 3 ? 0 : 1);
-      }
-      for (let i = 0; i < 65; i++) {
-        const x = random(352),
-          y = 209 - Math.abs(x - 176) * 0.45 + random(83);
-        bush(x, y, 13, random(6) === 0 ? 1 : 0);
-      }
-    } else if (getTheme() === 1) {
-      for (let i = 0; i < 19; i++) {
-        const x = random(352),
-          y = 55 + random(95),
-          w = 6 + random(12);
-        r(x, y, w, 170, "#342959");
-        poly(
-          [
-            [x - 3, y],
-            [x + w / 2, y - w * 2],
-            [x + w + 3, y],
-          ],
-          "#241f48",
-        );
-        for (let j = 0; j < 10; j++) r(x + 3, y + j * 10 + 5, 2, 4, "#ffbf81");
-      }
-      for (let i = 0; i < 80; i++) {
-        let x = random(352),
-          y = random(130) + 133;
-        oval(x, y, 23, 9, "#342456");
-        oval(x, y - 5, 18, 8, "#684491");
-      }
-      for (let i = 0; i < 23; i++) {
-        let x = random(352),
-          y = 253 - Math.abs(x - 176) * 0.52 + random(33);
-        bush(x, y, 17, 2);
-      }
-    } else {
-      for (let i = 0; i < 32; i++)
-        city(i * 12, 18 + random(72), 14, 191, false);
-      for (let i = 0; i < 15; i++) city(i * 25, 58 + random(80), 26, 230, true);
-      for (let j = 0; j < 2; j++) {
-        let x = j ? 324 : 6;
-        box(x, 62, 20, 55, "#1c1a47", "#52eaff");
-        for (let i = 0; i < 3; i++) {
-          star(x + 10, 73 + 16 * i, "#ff6cdb");
-          r(x + 5, 77 + 16 * i, 11, 1, "#ff7ede");
-          r(x + 7, 80 + 16 * i, 7, 1, "#ff7ede");
-        }
-        glow(x + 9, 83, 27, "#ed24dc");
-      }
-      for (let i = 0; i < 15; i++)
-        city(i * 25, 245 - Math.abs(175 - i * 25) * 0.46, 27, 105, true);
-    }
-  }
-  function vines(x, y, n) {
-    r(x, y, 1, n, "#21453d");
-    for (let i = 0; i < n; i += 3) {
-      let s = random(2) ? 1 : -1;
-      oval(x + 2 * s, y + i, 2, 2, "#306346");
-      r(x + 2 * s, y + i - 1, 2, 2, random(2) ? "#95bc50" : "#5ca65b");
-      if (random(8) === 1) star(x + s * 4, y + i, cream);
-    }
-  }
   function bottle(x, y, f) {
     box(x - 4, y - 8, 9, 9, "#cdb1ff");
     box(x - 2, y - 12, 5, 6, "#efd2b9");
@@ -322,216 +210,37 @@ export function createScene({ ctx, bg, getTheme, getState, clean, animation }) {
     r(x - 2, y - 7, 1, 4, cream);
     r(x - 1, y - 12, 3, 2, wood);
   }
+  const { shell, accent } = interior({
+    r,
+    box,
+    oval,
+    P,
+    cube,
+    wall,
+    glow,
+    star,
+    plant,
+    books,
+    bottle,
+    random,
+    poly,
+    getTheme,
+  });
   function backdrop() {
     C = bg.getContext("2d");
     C.setTransform(1, 0, 0, 1, 0, 40);
     seed = 1829;
     oak = pick(
-      ["#ffc682", "#b66a55", "#7d3b38"],
-      ["#cc8067", "#974264", "#5e3053"],
-      ["#8070c2", "#4e4386", "#372854"],
+      ["#ffe1ab", "#c18250", "#9a573b"],
+      ["#cd8064", "#915252", "#643749"],
+      ["#726d9a", "#54527b", "#312f54"],
     );
     lilac = pick(
-      ["#76bd88", "#477969", "#285158"],
-      ["#b278dc", "#8751b8", "#4b387e"],
-      ["#ff72c6", "#b1409b", "#732f81"],
+      ["#fff0c8", "#dba076", "#996354"],
+      ["#a975a9", "#864c76", "#663752"],
+      ["#cb628a", "#9c436c", "#622b55"],
     );
-    worldSky();
-    oval(176, 178, 142, 54, "#18112d66");
-    cube(0, 0, -12, 144, 144, 12, [wood, "#643858", "#432d54"]);
-    cube(0, 0, -6, 144, 144, 5, [wood, oak[1], oak[2]]);
-    cube(0, 0, -2, 144, 144, 2, [oak[2], oak[2], dark]);
-    const floorP = pick(
-      ["#efab72", "#f7ba7b", "#db9365", "#e7a166"],
-      ["#b96965", "#c97873", "#aa646c", "#d78075"],
-      ["#6557a0", "#7362af", "#524a88", "#66549a"],
-    );
-    for (let i = 0; i < 16; i++)
-      for (let j = -1; j < 5; j++) {
-        let x = j * 36 + (i % 3) * 12,
-          w = Math.min(144, x + 36) - Math.max(0, x);
-        if (w > 0) {
-          x = Math.max(0, x);
-          cube(x, i * 9, 0, w - 1, 8, 0, [floorP[random(4)]]);
-          for (let k = 0; k < 4; k++) {
-            let a = random(w);
-            cube(
-              x + a,
-              i * 9 + random(7),
-              0,
-              Math.min(w - a, random(12)),
-              1,
-              0,
-              [k % 2 ? "#ffffff1a" : "#30133418"],
-            );
-          }
-        }
-      }
-    for (let s of [-1, 1]) {
-      wall(s, 0, 0, 144, 69, pick("#95564e", "#52315d", "#261e50"));
-      for (let i = 0; i < 12; i++) {
-        if (getTheme() === 0)
-          wall(s, i * 12, 0, 11, 66, s === 1 ? "#eb9e68" : "#be725a");
-        if (getTheme() === 1)
-          for (let j = 0; j < 8; j++)
-            wall(
-              s,
-              i * 12 + (j % 2) * 4,
-              8 * j + 1,
-              11,
-              7,
-              j % 2 ? "#704275" : "#613969",
-            );
-        if (getTheme() === 2)
-          wall(s, i * 12, 0, 11, 67, s === 1 ? "#423878" : "#362a64");
-      }
-      wall(s, 0, 0, 144, 7, dark);
-      wall(s, 0, 5, 144, 2, getTheme() === 2 ? "#53e4ff" : oak[1]);
-      wall(s, 0, 63, 144, 7, dark);
-      wall(s, 0, 67, 144, 2, getTheme() === 2 ? "#f75cbd" : oak[0]);
-      wall(s, 140, 0, 5, 68, dark);
-      wall(s, 141, 1, 2, 65, getTheme() === 2 ? "#6cdeff" : oak[1]);
-    }
-    r(174, 1, 5, 68, dark);
-    r(176, 3, 2, 63, oak[1]);
-    wall(1, 31, 13, 81, 48, dark);
-    wall(1, 34, 15, 75, 44, oak[0]);
-    for (let i = 0; i < 8; i++)
-      wall(
-        1,
-        36,
-        17 + i * 5,
-        71,
-        5,
-        pick(
-          [
-            "#417663",
-            "#698f62",
-            "#c6bd70",
-            "#f8c56d",
-            "#ffdb93",
-            "#f9b37c",
-            "#ef8b79",
-            "#d17780",
-          ],
-          [
-            "#59449b",
-            "#8556ba",
-            "#ac6abd",
-            "#9765c8",
-            "#644ead",
-            "#524199",
-            "#413883",
-            "#332d72",
-          ],
-          [
-            "#202552",
-            "#423068",
-            "#974377",
-            "#ff729a",
-            "#ed629d",
-            "#af4a93",
-            "#713781",
-            "#452678",
-          ],
-        )[i],
-      );
-    oval(249, 67, 8, 8, getTheme() === 2 ? "#ffcd68" : cream);
-    for (let i = 36; i < 107; i++) {
-      let h =
-        getTheme() === 2
-          ? 5 + Math.floor(4 * Math.sin(Math.floor(i / 6) * 3)) + 6
-          : 6 + Math.round(3 * Math.sin(i / 5)) + random(4);
-      wall(1, i, 17, 1, h, pick("#488266", "#53397c", "#212557"));
-      if (getTheme() === 2 && i % 3 === 0) wall(1, i, 19, 1, 2, "#51fbff");
-    }
-    for (let i of [59, 82]) wall(1, i, 16, 3, 42, dark);
-    wall(1, 36, 39, 71, 2, dark);
-    cube(31, 0, 13, 82, 6, 3, oak);
-    for (let x of [206, 285]) {
-      let y = 68 + (x - 176) / 2 - 59;
-      box(x - 5, y, 11, 47, lilac[2]);
-      r(x - 3, y + 2, 4, 43, lilac[0]);
-      r(x - 5, y + 29, 11, 3, cream);
-    }
-    for (let i = 0; i < 3; i++) {
-      const x = 17 + i * 17;
-      wall(-1, x, 42, 15, 16, dark);
-      wall(-1, x + 1, 43, 13, 14, oak[0]);
-      wall(-1, x + 2, 44, 11, 12, lilac[2]);
-      star(169 - x, 22 + x / 2, cream);
-    }
-    wall(-1, 84, 21, 35, 34, dark);
-    wall(-1, 86, 23, 31, 30, oak[0]);
-    wall(-1, 88, 25, 27, 26, lilac[2]);
-    oval(75, 78, 6, 6, pick("#ffa373", "#ffec93", "#ff64df"));
-    star(67, 86);
-    for (let i = 0; i < 139; i++) {
-      let x = 176 - i,
-        y = 68 + i / 2 - 62 + Math.sin((i / 139) * Math.PI) * 9;
-      r(x, y, 2, 1, dark);
-      if (i % 14 === 6) {
-        r(x, y, 1, 3, dark);
-        oval(x, y + 4, 2, 2, "#ffb559");
-        star(x, y + 4, getTheme() === 2 ? "#71fff7" : cream);
-      }
-    }
-    if (getTheme() === 0) {
-      for (let s of [-1, 1])
-        for (let i = 0; i < 145; i += 4) {
-          if (i > 51 && i < 109) continue;
-          let x = 176 + s * i,
-            y = i / 2;
-          oval(x, y, 5, 4, "#275139");
-          oval(x, y - 2, 4, 3, "#629746");
-          r(x - 2, y - 5, 4, 2, "#b3d661");
-          if (random(4) === 1) vines(x, y + 2, random(18) + 7);
-        }
-      for (let j = 0; j < 18; j++) {
-        let x = 34 + j * 5,
-          y = 143 + j * 2.5;
-        oval(x, y, 6, 4, "#275041");
-        if (j === 3 || j === 12) ornament(2, x, y + 5);
-        else if (j % 3 === 0) star(x, y - 4, "#ffe79d");
-      }
-    } else if (getTheme() === 1) {
-      for (let i = 0; i < 5; i++) {
-        let x = 62 + i * 24,
-          y = 77 - i * 12;
-        r(x, y - 17, 1, 22, "#cd9458");
-        star(x, y + 5, "#ffdb68");
-        glow(x, y + 5, 10, "#ffc056");
-      }
-      for (let j = 0; j < 8; j++) {
-        let x = 28 + j * 6,
-          y = 144 + j * 3;
-        let h = 10 + random(21);
-        poly(
-          [
-            [x - 5, y],
-            [x, y - h],
-            [x + 5, y],
-          ],
-          "#7746a8",
-        );
-        poly(
-          [
-            [x - 4, y],
-            [x, y - h],
-            [x, y],
-          ],
-          "#e585ff",
-        );
-        star(x, y - h, "#ffd7fa");
-      }
-    } else {
-      for (let i of [0, 1, 2]) wall(-1, 69, 34 + i * 6, 10, 2, "#66ffff");
-      for (let i = 0; i < 6; i++)
-        wall(1, 121, 22 + i * 5, 12, 2, i % 2 ? "#ff4dc4" : "#63ffff");
-      for (let s of [-1, 1])
-        wall(s, 0, 61, 140, 1, s === 1 ? "#ff68c8" : "#36e8ff");
-    }
-    if (getState().on[0]) ornament(0, 246, 46);
+    shell();
     C = ctx;
     clean();
   }
@@ -553,90 +262,75 @@ export function createScene({ ctx, bg, getTheme, getState, clean, animation }) {
         [8, lilac[0]],
       ])
         part(n, n, 1, 66 - 2 * n, 57 - 2 * n, 0, [color]);
-      for (let a of [-1, 1]) star(u + a * 34, v, cream);
+      for (let j = 2; j < 66; j += 3)
+        for (const edge of [-2, 57]) part(j, edge, 1, 1, 2, 0, [cream]);
+      for (let j = 0; j < 120; j++)
+        part(8 + random(48), 8 + random(40), 1, 2, 1, 0, [
+          random(2) ? "#7a344619" : "#ffffff39",
+        ]);
+      for (let n = 0; n < 5; n++)
+        for (const d of [4, 51]) part(10 + 11 * n, d, 1, 3, 2, 0, [wood]);
+      if (getTheme() === 1) {
+        for (const rad of [21, 18, 12, 11, 6])
+          oval(u, v, rad, Math.floor(rad / 2), rad % 2 ? "#ecc67d" : "#614672");
+        star(u, v, cream);
+      } else if (getTheme() === 2) {
+        for (let j = 0; j < 5; j++)
+          part(15 + j * 8, 12, 1, 3, 33, 0, ["#ed87a2"]);
+      }
       return;
     }
-    oval(
-      u,
-      v + 2,
-      Math.round((w + d) * 0.47),
-      Math.round((w + d) * 0.2),
-      "#83465966",
-    );
+    if (i === 32) {
+      part(0, 0, 0, 12, 26, 3, white);
+      part(1, 1, 3, 10, 24, 1, white);
+      return;
+    }
+    if (i >= 10) {
+      accent(o);
+      return;
+    }
     if (i === 0) {
-      for (let dx of [1, 18]) for (let dy of [1, 47]) part(dx, dy, 0, 4, 4, 17);
-      part(0, 0, 16, 23, 52, 4);
-      if (getTheme() === 2) {
-        part(6, 23, 20, 5, 6, 5, lilac);
-        part(5, 12, 24, 3, 28, 18, [dark, dark, dark]);
-        for (let j = 0; j < 6; j++)
-          part(
-            8,
-            14,
-            26 + j * 2,
-            1,
-            10 + (j % 3) * 5,
-            1,
-            Array(3).fill(j % 2 ? "#91edd9" : "#e596c0"),
-          );
-        part(13, 17, 20, 6, 19, 1, white);
-        glow(u, v - 27, 19, "#46eeff");
-      } else {
-        part(5, 14, 20, 14, 21, 2, [wood, wood, dark]);
-        part(5, 15, 22, 13, 9, 1, white);
-        part(5, 25, 22, 13, 9, 1, white);
-        for (let j = 0; j < 3; j++)
-          part(7 + 3 * j, 16, 23, 1, 6, 1, [wood, wood, wood]);
-        if (!getTheme()) plant(u + 14, v - 26);
-        else {
-          bottle(u + 16, v - 26, "#ff77e0");
-          bottle(u + 9, v - 23, "#62f9ed");
+      for (const dx of [1, 18])
+        for (const dy of [1, 47]) part(dx, dy, 0, 4, 4, 17);
+      part(1, 1, 2, 20, 13, 15);
+      part(1, 38, 2, 20, 13, 15);
+      for (const d of [2, 39])
+        for (const h of [3, 9]) {
+          part(21, d, h, 1, 11, 5, white);
+          part(22, d + 4, h + 2, 1, 3, 1, [wood, wood, dark]);
         }
-      }
-      plant(...P(X + (rot ? 46 : 10), Y + (rot ? 10 : 46), 21));
+      part(0, 0, 16, 23, 52, 4);
+      part(0, 0, 20, 23, 1, 0, [cream]);
     }
     if (i === 1) {
       part(0, 0, 0, 60, 36, 8);
       part(55, 0, 7, 5, 36, 20);
       part(1, 1, 8, 54, 34, 6, white);
-      part(40, 5, 14, 12, 26, 4, white);
+
       part(0, 0, 11, 36, 36, 6, lilac);
       part(32, 0, 16, 5, 36, 2, white);
-      for (let j = 0; j < 3; j++)
-        for (let k = 0; k < 3; k++)
-          star(...P(X + 7 + j * 9, Y + 7 + k * 9, 18), cream);
+      for (let j = 1; j < 34; j += 7) {
+        part(j, 0, 17, 3, 36, 0, ["#de906b79"]);
+        part(0, j, 17, 32, 3, 0, ["#be60495c"]);
+        part(j, 35, 11, 3, 1, 6, ["#9b5147", "#9b5147", "#b66255"]);
+      }
     }
     if (i === 2) {
-      part(0, 0, 0, 18, 42, 33, [light, wood, shade]);
+      part(0, 0, 0, 18, 42, 33, [light, shade, dark]);
       for (let j = 0; j < 2; j++) {
         part(0, 0, 2 + j * 15, 19, 42, 2);
         for (let k = 0; k < 9; k++) {
-          const f = ["#e69079", "#7dd5bb", "#ae8fe3", "#fdd47c"][k % 4];
-          part(16, 2 + k * 4, 4 + j * 15, 3, 3, 8 + ((j + k) % 4), [
+          const f = ["#ae544a", "#508373", "#835279", "#d0a054"][k % 4];
+          part(15, 2 + k * 4, 4 + j * 15, 4, 3, 7 + ((j + k) % 5), [
             cream,
             f,
             f,
           ]);
+          part(19, 2 + k * 4, 6 + j * 15, 1, 2, 1, [cream, cream, cream]);
         }
       }
+      for (const k of [0, 20, 40]) part(17, k, 1, 3, 2, 31);
       part(0, 0, 32, 19, 43, 3);
-      if (getTheme() === 0) {
-        plant(u - 10, v - 30);
-        books(u + 2, v - 37, 3);
-      }
-      if (getTheme() === 1) {
-        for (let j = -1; j < 2; j++)
-          bottle(
-            u + 11 * j,
-            v - 35 - 5 * j,
-            ["#ff82b4", "#5bffab", "#f9d445"][j + 1],
-          );
-      }
-      if (getTheme() === 2) {
-        box(u - 12, v - 49, 25, 15, "#201e48", "#64e9fb");
-        r(u - 8, v - 42, 16, 2, "#ff6fd0");
-        star(u, v - 42, "#fff495");
-      }
     }
     if (i === 3) {
       plant(u, v);
@@ -645,20 +339,17 @@ export function createScene({ ctx, bg, getTheme, getState, clean, animation }) {
       if (getTheme() === 1) star(u, v - 24);
     }
     if (i === 4) {
-      part(2, 2, 0, 11, 11, 10);
-      part(0, 0, 9, 15, 15, 5, lilac);
+      part(2, 1, 1, 11, 13, 9, white);
+      part(12, 1, 2, 3, 13, 17);
+      part(12, 1, 17, 3, 13, 3, white);
+
+      part(0, 0, 9, 12, 15, 4, lilac);
     }
     if (i === 6) {
       part(0, 0, 0, 19, 19, 15);
       part(0, 0, 15, 19, 19, 2, white);
-      if (getTheme() === 0) ornament(2, u, v - 16);
-      else {
-        oval(u, v - 18, 8, 2, dark);
-        oval(u, v - 25, 8, 8, getTheme() === 1 ? "#ba80fa" : "#69ebff");
-        oval(u - 3, v - 28, 2, 2, cream);
-        star(u + 5, v - 24);
-        glow(u, v - 25, 19, getTheme() === 1 ? "#bf68fd" : "#36ffee");
-      }
+      part(19, 2, 8, 1, 15, 5, white);
+      part(20, 8, 10, 1, 3, 1, [wood, wood, dark]);
     }
     if (i >= 7) ornament(i - 6, u, v);
   }

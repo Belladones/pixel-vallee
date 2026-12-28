@@ -1,3 +1,13 @@
+import { roomLayers } from "./adapters/canvas/layers.js";
+import {
+  createRooms,
+  layout,
+  drop,
+  moveObject,
+  visible,
+  depth,
+  elevation,
+} from "./domain/rooms.js";
 import { planning } from "./application/planning.js";
 import { occupied, same, availableSlots } from "./domain/calendar.js";
 import { sync } from "./adapters/ui/sync.js";
@@ -69,12 +79,13 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     bg = document.createElement("canvas");
   bg.width = 352;
   bg.height = 300;
-  const worlds = ["Chalet enchanté", "Atelier de sorcier", "Loft cyberpunk"];
   let theme = 0,
     favorite = -1,
     editing = false;
+  let rooms = createRooms(objects);
+  objects = rooms[0];
   function active() {
-    return objects.filter((o) => o.i < 7 || state.on[o.i - 6]);
+    return visible(objects, state.on);
   }
   let sleeping = false,
     walking = false;
@@ -82,7 +93,6 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     ctx,
     bg,
     getTheme: () => theme,
-    getState: () => state,
     clean: () => {
       dirty = false;
     },
@@ -98,17 +108,15 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     wood,
     cream,
     P,
-    poly,
-    cube,
     pick,
     glow,
     tree,
     bush,
     city,
     backdrop,
-    furniture,
     pet,
   } = scene;
+  const layers = roomLayers(scene, ctx);
   const acts = ["Balade", "Bureau", "Lecture", "Jardin", "Sieste"];
   const routine = [0, 1, 2, 3, 0, 4],
     targets = [5, 0, 2, 3, 1];
@@ -118,8 +126,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     rest = 0,
     route = [],
     manual = false,
-    previous = "",
-    lastRefuge = -1;
+    previous = "";
   function goal(i) {
     const o = objects[targets[i]],
       [w, d] = dims(o);
@@ -139,7 +146,12 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       y: Math.min(137, Math.max(7, y)),
     };
   }
-  const path = (dest) => findPath(critter, dest, active());
+  const path = (dest) =>
+    findPath(
+      critter,
+      dest,
+      active().filter((o) => !o.side && !elevation(objects, o)),
+    );
   function visit(i, byHand = false) {
     action = i;
     manual = byHand;
@@ -242,7 +254,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
           star(a + j * 5 - 5, b - 7 + Math.sin(tick / 5 + j) * 2, "#ff99b8");
     }
     const status = editing
-      ? "Décoration"
+      ? objects[chosen]?.name || "Décoration"
       : moving
         ? "En balade…"
         : [
@@ -275,22 +287,23 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
         glow(x, y, 6, "#ffcf59");
       }
     }
-    let [u, v] = P(objects[6].x, objects[6].y, 27);
+    const lamp = objects[21];
+    const [u, v] = P(lamp.x, lamp.y, elevation(objects, lamp) + 9);
     glow(
       u,
       v,
-      25 + Math.sin(tick * 0.12) * 3,
+      19 + Math.sin(tick * 0.12) * 3,
       pick("#ffb338", "#ca72ff", "#4adfff"),
     );
     if (theme === 1) {
-      for (let i = 0; i < 4; i++) {
-        let t = (tick + i * 12) % 50;
-        oval(u + Math.sin(t * 0.2) * 6, v - t / 2, 1, 1, "#ffe7fc");
+      const fire = objects[17],
+        [a, b] = P(fire.x, fire.y);
+      glow(a, b - 9, 42 + Math.sin(tick * 0.6) * 4, "#ff9637");
+      for (let j = 0; j < 6; j++) {
+        const t = (tick + j * 7) % 37;
+        r(a + Math.sin(t * 0.25 + j) * 6, b - 10 - t, 1, 2, "#ffe7a4");
       }
     }
-    if (theme === 2)
-      for (let i = 0; i < 4; i++)
-        r(295, 94 + i * 4, 7 + Math.sin(i + tick * 0.22) * 3, 1, "#ff92ea");
   }
   function frame() {
     if (view === "home") {
@@ -299,40 +312,18 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       scene.context.setTransform(1, 0, 0, 1, 0, 0);
       scene.context.drawImage(bg, 0, 0);
       scene.context.translate(0, 40);
-      const list = active().sort(
-        (a, b) => (a.i === 5 ? -1 : a.x + a.y) - (b.i === 5 ? -1 : b.x + b.y),
-      );
+      const list = layers.sorted(objects, active());
       let done = false;
-      for (let o of list) {
+      for (const o of list) {
         if (
           !done &&
-          o.i !== 5 &&
-          o.x + o.y > critter.x + critter.y + 14 &&
+          depth(objects, o) > critter.x + critter.y + 14 &&
           !(action === 4 && !route.length)
         ) {
           drawAnimal();
           done = true;
         }
-        if (editing && o.i === chosen) {
-          let [w, d] = dims(o);
-          cube(o.x - w / 2 - 2, o.y - d / 2 - 2, 0, w + 4, d + 4, 1, [
-            "#fff782",
-            cream,
-            cream,
-          ]);
-        }
-        furniture(o);
-        if (editing && o.i === chosen) {
-          const [x, y] = P(o.x, o.y, o.h + 7);
-          poly(
-            [
-              [x - 4, y - 4],
-              [x + 4, y - 4],
-              [x, y],
-            ],
-            "#fffca4",
-          );
-        }
+        layers.draw(objects, o, theme, editing && o.i === chosen);
       }
       if (!done) drawAnimal();
       overlay();
@@ -356,22 +347,29 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
   }
   const defaults = [1, 2, 1, 0, 3, 4, 0],
     picker = q("#furniture");
+  let placing = false;
   function controls() {
-    picker.replaceChildren(new Option("Déplacer un meuble", "-1"));
+    picker.replaceChildren(new Option("Choisir un élément", "-1"));
     active().forEach((o) => picker.add(new Option(o.name, String(o.i))));
     picker.value = String(chosen);
-    q("#turn").disabled = chosen < 0 || [3, 4, 6, 7, 8, 9].includes(chosen);
+    q("#turn").disabled =
+      ![0, 1, 2, 5, 32].includes(chosen) && !objects[chosen]?.side;
+    q("#turn").textContent = objects[chosen]?.side
+      ? "⇄ Autre mur"
+      : "↻ Pivoter";
     q("#undo").disabled = !history.length;
     frame();
   }
-  function place(o, x, y) {
-    let [w, d] = dims(o);
-    o.x = Math.round(Math.max(w / 2, Math.min(144 - w / 2, x)));
-    o.y = Math.round(Math.max(d / 2, Math.min(144 - d / 2, y)));
-  }
   function remember(o) {
-    history.push({ ...o });
+    history.push({ theme, i: o.i, positions: layout(objects) });
     if (history.length > 50) history.shift();
+  }
+  function placeAt(o, u, v) {
+    if (o.side) {
+      o.side = u < 176 ? -1 : 1;
+      const distance = Math.abs(u - 176);
+      moveObject(objects, o, distance, 68 + distance / 2 - v - o.h / 2);
+    } else drop(objects, o, ...floor(u, v));
   }
   function point(e) {
     let b = iso.getBoundingClientRect();
@@ -386,20 +384,8 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
   iso.onpointerdown = (e) => {
     const [u, v] = point(e),
       [x, y] = floor(u, v);
-    let hit = active()
-      .filter((o) => o.i !== 5)
-      .sort((a, b) => b.x + b.y - a.x - a.y)
-      .find((o) => {
-        const [a, b] = P(o.x, o.y),
-          [w, d] = dims(o);
-        return (
-          Math.abs(u - a) < (w + d) / 2 &&
-          v > b - o.h - (w + d) / 5 &&
-          v < b + (w + d) / 5
-        );
-      });
-    if (!hit && chosen < 0 && Math.abs(x - 80) < 33 && Math.abs(y - 84) < 29)
-      hit = objects[5];
+    if (grab || !e.isPrimary || e.button !== 0) return;
+    const hit = layers.hit(objects, active(), theme, u, v);
     if (!editing) {
       if (hit) {
         let a = targets.indexOf(hit.i);
@@ -410,56 +396,118 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       }
       return;
     }
+    if (placing && chosen >= 0 && hit?.i !== chosen) {
+      placing = false;
+      remember(objects[chosen]);
+      placeAt(objects[chosen], u, v);
+      controls();
+      return;
+    }
+    placing = false;
     if (hit) {
       chosen = hit.i;
-      grab = { o: hit, x, y, dx: hit.x, dy: hit.y, moved: false };
+      grab = {
+        id: e.pointerId,
+        o: hit,
+        u,
+        v,
+        dx: hit.x,
+        dy: hit.y,
+        side: hit.side,
+        z: elevation(objects, hit),
+        moved: false,
+      };
       iso.setPointerCapture(e.pointerId);
-    } else if (chosen >= 0 && x >= 0 && y >= 0 && x <= 144 && y <= 144) {
-      let o = objects[chosen];
-      remember(o);
-      place(o, x, y);
+    } else if (
+      chosen >= 0 &&
+      (objects[chosen].side || (x >= 0 && y >= 0 && x <= 144 && y <= 144))
+    ) {
+      remember(objects[chosen]);
+      placeAt(objects[chosen], u, v);
     } else chosen = -1;
     controls();
   };
   iso.onpointermove = (e) => {
-    if (!grab) return;
-    const [x, y] = floor(...point(e));
+    if (grab?.id !== e.pointerId) return;
+    const [u, v] = point(e),
+      du = u - grab.u,
+      dv = v - grab.v;
     if (!grab.moved) {
+      if (Math.hypot(du, dv) < 1.5) return;
       remember(grab.o);
       grab.moved = true;
     }
-    place(grab.o, grab.dx + x - grab.x, grab.dy + y - grab.y);
+    const start = history.at(-1);
+    start.positions.forEach((position, i) =>
+      Object.assign(objects[i], position),
+    );
+    if (grab.side) {
+      const offset = grab.dx * grab.side + du;
+      grab.o.side = offset < 0 ? -1 : 1;
+      moveObject(
+        objects,
+        grab.o,
+        Math.abs(offset),
+        grab.dy + (Math.abs(offset) - grab.dx) / 2 - dv,
+      );
+    } else
+      drop(
+        objects,
+        grab.o,
+        grab.dx + dv + du / 2 - grab.z,
+        grab.dy + dv - du / 2 - grab.z,
+      );
     frame();
   };
-  iso.onpointerup = iso.onpointercancel = () => {
-    grab = null;
-    controls();
-  };
+  iso.onpointerup =
+    iso.onpointercancel =
+    iso.onlostpointercapture =
+      (e) => {
+        if (grab?.id !== e.pointerId) return;
+        const cancel = e.type !== "pointerup" && grab.moved;
+        grab = null;
+        if (cancel) undo();
+        else controls();
+      };
   picker.onchange = () => {
     chosen = +picker.value;
+    placing = chosen >= 0;
     controls();
     q("#undo").disabled
       ? q("#decor").focus({ preventScroll: true })
       : q("#undo").focus({ preventScroll: true });
   };
   q("#turn").onclick = () => {
+    if (grab) return;
+    placing = false;
     const o = objects[chosen];
     if (!o) return;
     remember(o);
-    o.rot = !o.rot;
-    place(o, o.x, o.y);
+    if (o.side) o.side *= -1;
+    else moveObject(objects, o, o.x, o.y, true);
     controls();
   };
-  q("#undo").onclick = () => {
-    const o = history.pop();
-    if (o) {
-      Object.assign(objects[o.i], o);
-      chosen = active().includes(objects[o.i]) ? o.i : -1;
-      controls();
-    }
-  };
+  function undo() {
+    if (grab) return;
+    placing = false;
+    const entry = history.pop();
+    if (!entry) return;
+    entry.positions.forEach((position, i) =>
+      Object.assign(rooms[entry.theme][i], position),
+    );
+    if (theme !== entry.theme) choose(entry.theme);
+    chosen = active().includes(objects[entry.i]) ? entry.i : -1;
+    controls();
+  }
+  q("#undo").onclick = undo;
   R.addEventListener("keydown", (e) => {
-    if (!editing || chosen < 0 || view !== "home" || e.target === picker)
+    if (
+      grab ||
+      !editing ||
+      chosen < 0 ||
+      view !== "home" ||
+      e.target === picker
+    )
       return;
     let d = {
       ArrowLeft: [-1, 1],
@@ -468,10 +516,18 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       ArrowDown: [1, 1],
     }[e.key];
     if (d) {
+      placing = false;
       e.preventDefault();
       let o = objects[chosen];
       remember(o);
-      place(o, o.x + d[0], o.y + d[1]);
+      if (o.side)
+        moveObject(
+          objects,
+          o,
+          o.x + (o.side * (d[0] - d[1])) / 2,
+          o.y - (d[0] + d[1]) / 2,
+        );
+      else moveObject(objects, o, o.x + d[0], o.y + d[1]);
       controls();
     }
   });
@@ -493,11 +549,13 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
   }
   function arrange(on) {
     editing = on;
+    placing = false;
     q("#arrange").classList.toggle("active", on);
     q("#arrange").textContent = on ? "✓ Terminer" : "✥ Aménager";
     q("#editMode").hidden = !on;
     iso.style.cursor = on ? "grab" : "pointer";
     if (!on) {
+      preview(theme);
       chosen = -1;
       visit(0);
     }
@@ -505,8 +563,15 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
   }
   q("#arrange").onclick = () => arrange(!editing);
   function choose(n) {
+    if (grab) return;
+    if (editing) preview(theme);
     theme = n;
+    objects = rooms[n];
+    chosen = -1;
+    placing = false;
     dirty = true;
+    visit(0);
+    if (editing) controls();
     worldsUI.forEach((b, i) => {
       b.setAttribute("aria-pressed", String(n === i));
       b.querySelector("b").hidden = i !== n;
@@ -524,23 +589,29 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
   };
   function previewsWorld() {
     worldsUI.forEach((b, i) => {
-      theme = i;
-      backdrop();
-      scene.context = ctx;
-      scene.context.setTransform(1, 0, 0, 1, 0, 0);
-      scene.context.drawImage(bg, 0, 0);
-      scene.context.translate(0, 40);
-      active()
-        .sort(
-          (a, b) => (a.i === 5 ? -1 : a.x + a.y) - (b.i === 5 ? -1 : b.x + b.y),
-        )
-        .forEach(furniture);
-      const small = b.querySelector("canvas").getContext("2d");
-      small.imageSmoothingEnabled = false;
-      small.drawImage(iso, 0, 42, 352, 176, 0, 0, 176, 88);
+      preview(i);
       b.onclick = () => choose(i);
     });
-    theme = 0;
+  }
+  function preview(i) {
+    const previousTheme = theme,
+      b = worldsUI[i];
+    theme = i;
+    objects = rooms[i];
+    backdrop();
+    scene.context = ctx;
+    scene.context.setTransform(1, 0, 0, 1, 0, 0);
+    scene.context.drawImage(bg, 0, 0);
+    scene.context.translate(0, 40);
+    layers
+      .sorted(objects, active())
+      .forEach((o) => layers.draw(objects, o, i, false));
+    const small = b.querySelector("canvas").getContext("2d");
+    small.imageSmoothingEnabled = false;
+    small.drawImage(iso, 0, 42, 352, 176, 0, 0, 176, 88);
+    theme = previousTheme;
+    objects = rooms[theme];
+    dirty = true;
   }
   function refresh() {
     q("#wallet").textContent = state.money + " pts";
@@ -676,7 +747,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
             : "Acheter · " + prices[i] + " pts",
         () => {
           if (!toggleDecoration(state, i)) return;
-          chosen = i > 0 && state.on[i] ? i + 6 : -1;
+          chosen = state.on[i] ? (i ? i + 6 : 10) : -1;
           say(
             name +
               (state.on[i] ? " · Dans la chambre" : " · Dans l’inventaire"),
@@ -1727,8 +1798,8 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       meetings,
       notes,
       slots,
-      state,
-      objects,
+      state: { ...state, layouts: rooms.map(layout) },
+      objects: rooms[0].slice(0, 10),
       favorite,
       project,
       paused,
@@ -1741,10 +1812,11 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
         meetings,
         notes,
         slots,
-        objects,
       }))
         list.splice(0, list.length, ...saved[key]);
       state = saved.state;
+      rooms = createRooms(saved.objects, state.layouts, true);
+      objects = rooms[theme];
       project = saved.project;
       favorite = saved.favorite;
       paused = saved.paused;
