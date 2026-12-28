@@ -32,7 +32,7 @@ export async function sync(root, snapshot, restore) {
   }
   login.hidden = true;
   status.textContent = "Connecté à l’API";
-  const { save, pending } = await synchronize({
+  const { save, pending, pull } = await synchronize({
     initial,
     snapshot,
     restore,
@@ -75,4 +75,38 @@ export async function sync(root, snapshot, restore) {
       event.returnValue = true;
     }
   });
+
+  return async (kind, week) => {
+    root.inert = true;
+    status.textContent = "Synchronisation en cours…";
+    try {
+      const count = await pull((version) =>
+        requestWorkspace(token, { version, week }, kind),
+      );
+      status.textContent =
+        (kind === "jira" ? "Jira" : "Teams") +
+        " · " +
+        count +
+        " élément(s) synchronisé(s)";
+      return status.textContent;
+    } catch (e) {
+      const messages = {
+        configuration:
+          "Connexion manquante. Configure .env puis lance npm run connect -- " +
+          kind,
+        authorization:
+          "Autorisation refusée. Relance npm run connect -- " + kind,
+        limited: "Limite atteinte. Réduis le périmètre ou réessaie plus tard.",
+        pending: "Enregistrement en attente. Réessaie après la sauvegarde.",
+        too_large: "Espace trop volumineux.",
+        conflict: "L’espace a changé. Recharge avant de synchroniser.",
+      };
+      status.textContent =
+        messages[e.reason] ||
+        "Synchronisation impossible. Vérifie la connexion et les autorisations.";
+      return status.textContent;
+    } finally {
+      root.inert = false;
+    }
+  };
 }

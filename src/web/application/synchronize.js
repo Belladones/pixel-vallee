@@ -51,5 +51,23 @@ export async function synchronize({
     dirty = true;
     await flush();
   }
-  return { save, pending: () => dirty || busy };
+  async function pull(load) {
+    if (dirty || busy || blocked)
+      throw Object.assign(Error(), { reason: "pending" });
+    busy = true;
+    try {
+      const result = await load(version);
+      version = result.version;
+      restore(decode(result.data));
+      last = structuredClone(encode(snapshot()));
+      return result.count;
+    } catch (e) {
+      if (e.reason === "conflict") blocked = true;
+      throw e;
+    } finally {
+      busy = false;
+      if (dirty && !blocked) queueMicrotask(flush);
+    }
+  }
+  return { save, pull, pending: () => dirty || busy };
 }

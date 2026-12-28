@@ -1,13 +1,24 @@
 import { createServer } from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
 const status = {
+  configuration: 503,
+  authorization: 403,
+  limited: 429,
+  upstream: 502,
   format: 400,
   conflict: 409,
   invalid_workspace: 422,
   too_large: 413,
 };
 const digest = (s) => createHash("sha256").update(s).digest();
-export function createApi({ entries, service, sections, maxBytes, ready }) {
+export function createApi({
+  pull,
+  entries,
+  service,
+  sections,
+  maxBytes,
+  ready,
+}) {
   const server = createServer(async (req, res) => {
     const send = (status, value) => {
       res.writeHead(status, {
@@ -35,7 +46,9 @@ export function createApi({ entries, service, sections, maxBytes, ready }) {
       if (!id) return send(401, { error: "authentication" });
       const [, base, resource] =
         req.url.match(/^(\/api\/v1\/workspace)(?:\/([a-z]+))?$/) || [];
-      if (!base || (resource && !sections.includes(resource)))
+      const kind = req.url.match(/^\/api\/v1\/sync\/(jira|teams)$/)?.[1];
+      if (kind && req.method !== "PATCH") return send(405, { error: "method" });
+      if (!kind && (!base || (resource && !sections.includes(resource))))
         return send(404, { error: "not_found" });
       if (req.method === "GET")
         return send(200, await service.read(id, resource));
@@ -56,7 +69,9 @@ export function createApi({ entries, service, sections, maxBytes, ready }) {
       } catch {
         return send(400, { error: "json" });
       }
-      const result = await service.update(id, body);
+      const result = kind
+        ? await pull(id, kind, body)
+        : await service.update(id, body);
       return send(result.error ? status[result.error] : 200, result);
     } catch (e) {
       console.error("API", e.code || e.name);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { planning } from "../src/web/application/planning.js";
 import { encode, decode } from "../src/web/application/codec.js";
 import { moveMission, toggleDecoration } from "../src/web/domain/rewards.js";
-import { demoWorkspace } from "../src/web/adapters/demo.js";
+import { emptyWorkspace } from "../src/web/domain/initial.js";
 import { workspaces } from "../src/server/application/workspaces.js";
 import { validate } from "../src/server/adapters/validation.js";
 import { sqlite } from "../src/server/adapters/persistence/sqlite.js";
@@ -13,11 +13,12 @@ test("Réunion, note, mission, déplacement, récompense et boutique après rele
   t.after(() => repository.close());
   const service = workspaces({ repository, validate, maxBytes: 12000000 });
   const model = {
-    ...demoWorkspace(0),
+    ...emptyWorkspace(),
     project: 0,
     paused: false,
     favorite: -1,
   };
+  model.state.money = 100;
   const app = planning(model);
   const meeting = app.saveMeeting(
     null,

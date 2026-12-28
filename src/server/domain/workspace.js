@@ -1,6 +1,6 @@
 export function consistent(d) {
   const ref = (v, list) => v === -1 || (v >= 0 && v < list.length);
-  const calendar = [...d.meetings, ...d.slots];
+  const calendar = [...d.meetings.filter((m) => !m.teamsId), ...d.slots];
   return (
     d.project < d.projects.length &&
     [...d.tasks, ...d.notes, ...d.meetings].every((x) =>

@@ -12,9 +12,9 @@ export function planning({ tasks, meetings, notes, slots }) {
       if (!meeting) meetings.push(saved);
       return saved;
     },
-    saveMission(task, { source, isJira, time, fields }) {
+    saveMission(task, { source, time, fields }) {
       const saved = task ?? {
-        key: isJira ? "DEMO-" + (tasks.length + 1) : "",
+        key: "",
         status: 0,
         paid: false,
         source,

@@ -1,5 +1,5 @@
-export async function requestWorkspace(token, body) {
-  const r = await fetch("/api/v1/workspace", {
+export async function requestWorkspace(token, body, kind) {
+  const r = await fetch(kind ? "/api/v1/sync/" + kind : "/api/v1/workspace", {
     method: body ? "PATCH" : "GET",
     headers: {
       "Content-Type": "application/json",
@@ -8,6 +8,10 @@ export async function requestWorkspace(token, body) {
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(22000),
   });
+  if (!r.ok && kind) {
+    const error = await r.json().catch(() => ({}));
+    throw Object.assign(Error(), { reason: error.error });
+  }
   if (!r.ok)
     throw Object.assign(Error(), {
       reason: {

@@ -1,7 +1,7 @@
 import { planning } from "./application/planning.js";
-import { same, availableSlots } from "./domain/calendar.js";
+import { occupied, same, availableSlots } from "./domain/calendar.js";
 import { sync } from "./adapters/ui/sync.js";
-import { demoWorkspace } from "./adapters/demo.js";
+import { emptyWorkspace } from "./domain/initial.js";
 import { el, button, toggle } from "./adapters/ui/elements.js";
 import { files } from "./adapters/ui/images.js";
 import { createScene } from "./adapters/canvas/scene.js";
@@ -23,7 +23,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
   );
   const monday = today - ((todayDate.getDay() + 6) % 7);
   let { projects, state, tasks, objects, goals, meetings, notes, slots } =
-    demoWorkspace(monday);
+    emptyWorkspace();
   const planner = planning({ tasks, meetings, notes, slots });
   const colors = [
     ["#b28aef", "#825bbc"],
@@ -749,6 +749,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     frame();
   }
   function move(t, n) {
+    if (t.jiraId) return;
     const old = state.joy;
     const outcome = moveMission(t, n, state);
     if (outcome === "unchanged") return;
@@ -873,7 +874,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
   }
   function board() {
     work.replaceChildren();
-    const mine = tasks.filter((t) => t.project === project);
+    const mine = tasks.filter((t) => !t.inactive && t.project === project);
     if (view === "projects" || view === "notes") {
       const row = el(work, "div", "split space"),
         left = el(row, "div", "row");
@@ -912,22 +913,24 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     } else if (view === "jira") {
       cover(
         "Tickets Jira",
-        "Données de démonstration",
+        "Jira Cloud · lecture seule",
         1,
-        tasks.filter((t) => t.key),
+        tasks.filter((t) => !t.inactive && t.key),
       );
-      kanban(tasks.filter((t) => t.key));
+      kanban(tasks.filter((t) => !t.inactive && t.key));
     } else if (view === "calendar") {
       const head = el(work, "div", "split space");
       el(head, "h3", "", span());
       button(head, "primary pink", "＋ Réunion", () => meetingEdit());
+      syncButton(head, "teams");
       calendar(false);
     } else {
       const open = tasks.filter(
         (t) =>
+          !t.inactive &&
           t.status !== 2 &&
           t.project >= 0 &&
-          (t.due <= today ||
+          ((t.due != null && t.due <= today) ||
             slots.some((s) => s.task === t && s.day === today)),
       );
       cover(
@@ -945,19 +948,35 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
         const line = el(list, "div", "row line");
         const b = button(line, "details", t.title, () => editor(t));
         el(b, "small", "", (t.key || "Mission") + " · " + projects[t.project]);
-        button(line, "pad", t.paid ? "Terminer" : "✓ +20 pts", () => {
-          move(t, 2);
-          board();
-        });
+        if (!t.jiraId)
+          button(line, "pad", t.paid ? "Terminer" : "✓ +20 pts", () => {
+            move(t, 2);
+            board();
+          });
       });
       const a = el(work, "div", "split space");
-      el(a, "h3", "", "Réunions Teams · Démo");
+      el(a, "h3", "", "Réunions");
       button(a, "pad", "Voir la semaine →", () => go("calendar"));
       meetings
-        .filter((e) => e.day === today)
+        .filter((e) => !e.inactive && e.day === today)
         .sort((a, b) => a.hour - b.hour)
         .forEach(meetingRow);
     }
+  }
+  function syncButton(parent, kind) {
+    const name =
+      kind === "jira" ? "Actualiser Jira" : "Actualiser Teams · semaine";
+    button(parent, "primary pink", name, async () => {
+      if (tray.querySelector("form")) {
+        say("Enregistre ou ferme le formulaire avant de synchroniser.");
+        return;
+      }
+      say("Synchronisation…");
+      const message = await pull(kind, week);
+      close();
+      board();
+      say(message);
+    });
   }
   function kanban(all) {
     const bar = el(work, "div", "row space"),
@@ -997,11 +1016,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       search = input.value;
       draw();
     };
-    if (global)
-      button(bar, "primary", "＋ Ticket de démo", () =>
-        editor(null, null, true),
-      );
-    else el(bar, "small", "", "Jira · Démo");
+    if (global) syncButton(bar, "jira");
     const grid = el(work, "div", "board");
     function draw() {
       grid.replaceChildren();
@@ -1041,7 +1056,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
         if (!set.length) el(col, "small", "empty", "Déposer ici");
         set.forEach((t) => {
           const card = el(col, "article", "ticket");
-          card.draggable = true;
+          card.draggable = !t.jiraId;
           card.ondragstart = (e) => {
             drag = t;
             e.dataTransfer.setData("text/plain", t.key || "Mission");
@@ -1067,7 +1082,11 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
             meta,
             "small",
             "",
-            global ? projects[t.project] || "Sans projet" : label(t.due),
+            global
+              ? projects[t.project] || "Sans projet"
+              : t.due == null
+                ? "Sans échéance"
+                : label(t.due),
           );
           const linked = notes.filter((n) => n.ticket === t && !n.archived);
           if (linked.length)
@@ -1077,32 +1096,33 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
           else if (t.images.length)
             el(meta, "small", "", t.images.length + " img");
           const bottom = el(card, "div", "split foot");
-          const who = el(bottom, "span", "avatar", owners[t.owner].slice(0, 2));
-          who.setAttribute("aria-label", owners[t.owner]);
-          button(
+          const who = el(
             bottom,
-            "step",
-            ["Démarrer →", "Terminer ✓", "↶ Rouvrir"][i],
-            () => {
-              move(t, [1, 2, 1][i]);
-              close();
-              board();
-            },
+            "span",
+            "avatar",
+            (t.assignee || owners[t.owner]).slice(0, 2),
           );
+          who.setAttribute("aria-label", t.assignee || owners[t.owner]);
+          if (t.jiraId) el(bottom, "small", "", t.assignee);
+          else
+            button(
+              bottom,
+              "step",
+              ["Démarrer →", "Terminer ✓", "↶ Rouvrir"][i],
+              () => {
+                move(t, [1, 2, 1][i]);
+                close();
+                board();
+              },
+            );
         });
       });
     }
     draw();
   }
-  function editor(t = null, source = null, isJira = false) {
+  function editor(t = null, source = null) {
     panel(
-      t?.key
-        ? "Jira · " + t.key
-        : t
-          ? "Mission"
-          : isJira
-            ? "Ticket Jira de démo"
-            : "Nouvelle mission",
+      t?.key ? "Jira · " + t.key : t ? "Mission" : "Nouvelle mission",
       "edit",
     );
     const f = el(tray, "form"),
@@ -1119,7 +1139,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
               source?.project ??
               (view === "jira" && jiraProject >= 0 ? jiraProject : project)),
         "select",
-        [...projects, ...(t?.key || isJira ? ["Sans projet"] : [])],
+        [...projects, ...(t?.key ? ["Sans projet"] : [])],
       ),
       s = field(row, "Statut", t?.status || 0, "select", stages);
     let row2 = el(f, "div", "row"),
@@ -1134,6 +1154,17 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       );
     due.type = "date";
     due.required = true;
+    if (t?.jiraId) {
+      for (const input of [title, s, pr, ow, due]) input.disabled = true;
+      if (t.due === null) due.value = "";
+      ow.replaceChildren(new Option(t.assignee, "0"));
+      el(
+        f,
+        "small",
+        "",
+        "Jira · Seuls le projet, les notes, les images et le créneau sont locaux.",
+      );
+    }
     let note = field(
       f,
       "Description",
@@ -1162,7 +1193,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       if (!title.value.trim()) return;
       const obj = planner.saveMission(t, {
         source,
-        isJira,
+
         time: free[+plan.value - 1],
         fields: {
           title: title.value.trim(),
@@ -1171,7 +1202,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
           images: imgs,
           priority: +pr.value,
           owner: +ow.value,
-          due: due.valueAsNumber / 86400000,
+          due: t?.jiraId ? t.due : due.valueAsNumber / 86400000,
         },
       });
       if (obj.project >= 0 && view === "projects" && tab === 0)
@@ -1232,9 +1263,11 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       tray,
       "small",
       "",
-      "Tickets Jira de démonstration. Chaque ticket appartient à un seul projet dans cette version.",
+      "Tickets Jira importés. Chaque ticket appartient à un seul projet dans cette version.",
     );
-    const options = tasks.filter((t) => t.key && t.project !== project);
+    const options = tasks.filter(
+      (t) => !t.inactive && t.key && t.project !== project,
+    );
     if (!options.length)
       el(tray, "p", "", "Tous les tickets sont déjà associés.");
     options
@@ -1302,7 +1335,11 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
         b,
         "small",
         "",
-        item.event ? "Réunion Teams" : item.ticket?.key || "Note de projet",
+        item.event
+          ? item.event.teamsId
+            ? "Réunion Teams"
+            : "Réunion locale"
+          : item.ticket?.key || "Note de projet",
       );
     });
     let top = el(sheet, "div", "split");
@@ -1310,8 +1347,11 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     if (!archived) button(top, "primary", "Modifier", () => noteEdit(n));
     let links = el(sheet, "div", "row space");
     if (n.event)
-      button(links, "pad", "Teams · " + n.event.title, () =>
-        meetingEdit(n.event),
+      button(
+        links,
+        "pad",
+        (n.event.teamsId ? "Teams · " : "Réunion · ") + n.event.title,
+        () => meetingEdit(n.event),
       );
     if (n.ticket)
       button(links, "pad", n.ticket.key || n.ticket.title, () =>
@@ -1368,7 +1408,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       tickets = tasks.filter((t) => t.project === pid || t === n?.ticket);
     let ev = field(
       row,
-      "Réunion Teams",
+      "Réunion",
       events.indexOf(n?.event || event) + 1,
       "select",
       ["Aucune", ...events.map((e) => e.title)],
@@ -1397,6 +1437,18 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     };
   }
   function stamp(a) {
+    if (a.teamsId) {
+      const fmt = (h, m) =>
+        String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+      return (
+        label(a.day) +
+        " · " +
+        fmt(a.hour, a.minute) +
+        " – " +
+        (a.endDay !== a.day ? label(a.endDay) + " " : "") +
+        fmt(a.endHour, a.endMinute)
+      );
+    }
     return label(a.day) + " · " + a.hour + " h – " + (a.hour + 1) + " h";
   }
   const available = (task, event) =>
@@ -1407,7 +1459,33 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     button(line, "pad", "＋ Note", () => noteEdit(null, m));
   }
   function meetingEdit(m = null, when = null) {
-    panel(m ? "Réunion Teams · Démo" : "Nouvelle réunion · Démo", "edit");
+    panel(
+      m?.teamsId
+        ? "Microsoft Teams"
+        : m
+          ? "Réunion locale"
+          : "Nouvelle réunion locale",
+      "edit",
+    );
+    if (m?.teamsId) {
+      el(tray, "h3", "", m.title);
+      el(
+        tray,
+        "p",
+        "",
+        stamp(m) + (m.inactive ? " · Retirée du calendrier" : ""),
+      );
+      const select = field(tray, "Projet local", m.project, "select", projects);
+      select.onchange = () => {
+        m.project = +select.value;
+        board();
+      };
+      button(tray, "primary", "＋ Prendre des notes", () => noteEdit(null, m));
+      notes
+        .filter((n) => n.event === m && !n.archived)
+        .forEach((n) => button(tray, "pad", "✎ " + n.title, () => openNote(n)));
+      return;
+    }
     const f = el(tray, "form"),
       title = field(f, "Objet", m?.title || "");
     title.required = true;
@@ -1453,7 +1531,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       });
       day = obj.day;
       close();
-      say("Réunion de démo enregistrée · " + stamp(obj));
+      say("Réunion locale enregistrée · " + stamp(obj));
       board();
     };
   }
@@ -1461,6 +1539,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     panel(stamp(when), "edit");
     const list = tasks.filter(
       (t) =>
+        !t.inactive &&
         t.status !== 2 &&
         t.project >= 0 &&
         (scoped
@@ -1483,12 +1562,12 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
         board();
       });
     } else el(row, "span", "", "Aucune mission disponible.");
-    button(row, "pad", "＋ Réunion Teams", () => meetingEdit(null, when));
+    button(row, "pad", "＋ Réunion locale", () => meetingEdit(null, when));
   }
   function calendar(scoped) {
     const row = el(work, "div", "split space"),
       legend = el(row, "div", "row");
-    el(legend, "span", "tag jira", "Teams · Démo");
+    el(legend, "span", "tag jira", "Réunions");
     el(legend, "span", "tag", "Travail planifié");
     if (scoped) el(row, "small", "", span() + " · " + projects[project]);
     else
@@ -1526,6 +1605,21 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
           board();
         },
       );
+    const remote = meetings.filter(
+      (m) =>
+        m.teamsId &&
+        !m.inactive &&
+        dates.includes(m.day) &&
+        (scoped
+          ? m.project === project
+          : jiraProject === -2 || jiraProject === m.project),
+    );
+    if (remote.length) {
+      el(work, "h3", "space", "Microsoft Teams · " + remote.length);
+      remote
+        .sort((a, b) => a.day - b.day || a.hour - b.hour || a.minute - b.minute)
+        .forEach(meetingRow);
+    }
     const grid = el(work, "div", "calendar"),
       cols = compact ? [day] : dates,
       filterId = scoped ? project : jiraProject;
@@ -1537,7 +1631,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       el(grid, "time", "", h + " h");
       cols.forEach((d) => {
         let when = { day: d, hour: h },
-          m = meetings.find((m) => same(m, when)),
+          m = meetings.find((m) => !m.teamsId && same(m, when)),
           slot = slots.find((s) => same(s, when)),
           b;
         if (m || slot) {
@@ -1554,7 +1648,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
               b,
               "small",
               "",
-              num ? "✎ " + num + " note" + (num > 1 ? "s" : "") : "Teams",
+              num ? "✎ " + num + " note" + (num > 1 ? "s" : "") : "Réunion",
             );
           } else {
             b = button(
@@ -1574,6 +1668,16 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
             };
           }
         } else {
+          const call = meetings.find((m) => m.teamsId && occupied(m, when));
+          if (call) {
+            const visible = filterId === -2 || call.project === filterId;
+            b = button(grid, "teams", visible ? call.title : "Occupé", () =>
+              meetingEdit(call),
+            );
+            b.disabled = !visible;
+            if (visible) el(b, "small", "", stamp(call));
+            return;
+          }
           b = button(grid, "free", "＋", () => planAt(when, scoped));
           b.setAttribute("aria-label", "Planifier · " + stamp(when));
           b.ondragover = (e) => {
@@ -1614,7 +1718,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     pause();
   };
 
-  await sync(
+  const pull = await sync(
     R,
     () => ({
       projects,

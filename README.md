@@ -1,6 +1,6 @@
 # Pixel Vallée
 
-Gestion de projets, Kanban, notes illustrées et agenda hebdomadaire avec un compagnon en pixel art. Jira et Teams restent des simulations sans connexion à Microsoft ou Atlassian.
+Gestion de projets, Kanban, notes illustrées et agenda hebdomadaire avec un compagnon en pixel art. Importer et actualiser les tickets Jira Cloud et les réunions Teams avec [le guide de connexion](CONNEXIONS.md).
 
 ## Démarrage local
 
@@ -12,7 +12,7 @@ npm test
 npm start
 ```
 
-Ouvrir [Pixel Vallée](http://127.0.0.1:8780). Le fichier HTML seul ne suffit plus. Le premier accès initialise les exemples. SQLite conserve les données dans `data/pixel.db`. Le serveur ne lit pas les anciennes sauvegardes IndexedDB. Garder la version autonome pour consulter ces données.
+Ouvrir [Pixel Vallée](http://127.0.0.1:8780). Le fichier HTML seul ne suffit plus. Le premier accès crée un projet vide. Pour repartir de zéro, arrêter le serveur et lancer `npm run db:clear` dans le dossier du projet. Une sauvegarde de l’espace local est créée dans `data/backups/` avant la remise à zéro. SQLite conserve les données dans `data/pixel.db`. Le serveur ne lit pas les anciennes sauvegardes IndexedDB. Garder la version autonome pour consulter ces données.
 
 ## Architecture hexagonale
 

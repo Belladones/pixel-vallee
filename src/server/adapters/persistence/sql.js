@@ -15,6 +15,12 @@ export async function sqlRepository(run, close) {
         ? { version: row.version, data: JSON.parse(row.payload) }
         : { version: 0, data: null };
     },
+    async clear(id, version) {
+      return run(
+        "UPDATE workspaces SET version=version+1,payload='null' WHERE id=$1 AND version=$2 RETURNING id",
+        [id, version],
+      );
+    },
     async write(id, version, data) {
       const json = JSON.stringify(data);
       const row =

@@ -34,7 +34,7 @@ Une mise à jour fusionne les sections avec la révision lue. Le validateur inje
 | `adapters/http/` | Requêtes et conversion des erreurs HTTP |
 | `adapters/ui/` | Formulaires, pièces jointes, connexion et état de sauvegarde |
 | `adapters/canvas/` | Dessin de la chambre et des compagnons |
-| `adapters/demo.js` | État d’exemple initial |
+| `domain/initial.js` | État initial vide |
 | `app.js` | Assemblage, navigation, vues DOM et boucle d’animation |
 
 Le contrôleur de synchronisation reçoit `snapshot`, `restore`, `write` et `notify`. Les tests peuvent remplacer ces fonctions sans navigateur. Les collections sont restaurées sur place pour conserver les références du planificateur. Tout nouveau module public doit figurer dans la liste de `front.js`.
@@ -43,9 +43,9 @@ Le contrôleur de synchronisation reçoit `snapshot`, `restore`, `write` et `not
 
 - `npm test` lance les tests métier, les cas d’usage avec doubles de test, le parcours de sauvegarde SQLite et les tests HTTP.
 - Avec `TEST_DATABASE_URL` vers une base dédiée, le test HTTP utilise PostgreSQL. Le scénario de parcours reste sur SQLite en mémoire.
-- Pour vérifier l’interface, ouvrir une réunion dans Agenda, créer une note puis une mission, la planifier et la terminer. Acheter une décoration et recharger. Les liens, le créneau et le solde doivent persister.
+- Pour vérifier l’interface, ouvrir une réunion dans Agenda, créer une note puis une mission, la planifier et la terminer. Terminer deux autres missions pour pouvoir acheter la guirlande à 60 points et recharger. Les liens, le créneau et le solde doivent persister.
 - Derrière un proxy TLS interne, BuildKit accepte un certificat de confiance optionnel avec `docker build --secret id=npm_ca,src=/chemin/ca.pem -t pixel-vallee .`. Le certificat est monté uniquement pendant l’installation npm.
 
 ## Limites conservées
 
-Les routes v1, les indices et la table `workspaces` restent compatibles avec les sauvegardes serveur existantes. Aucune migration IndexedDB. Les récompenses restent calculées dans le navigateur et les droits restent communs à un espace. Jira et Teams utilisent des données de démonstration. Les vues de travail restent regroupées dans `app.js`.
+Les routes v1, les indices et la table `workspaces` restent compatibles avec les sauvegardes serveur existantes. Aucune migration IndexedDB. Les récompenses restent calculées dans le navigateur et les droits restent communs à un espace. Les imports Jira et Teams passent par `application/import.js`, qui reçoit un port de lecture implémenté par `adapters/integrations/providers.js`. Le domaine rapproche les enregistrements par identifiant externe avant écriture conditionnelle. Voir [Connexions](CONNEXIONS.md). Les vues de travail restent regroupées dans `app.js`.

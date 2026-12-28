@@ -27,7 +27,10 @@ const fields = {
         priority: id.max(2),
         owner: id.max(2),
         note: text,
-        due: int,
+        due: int.nullable(),
+        jiraId: title.optional(),
+        inactive: flag.optional(),
+        assignee: z.string().max(512).optional(),
         images,
         paid: flag,
         source: int,
@@ -49,7 +52,19 @@ const fields = {
     )
     .max(10000),
   meetings: z.array(
-    z.object({ ...time, title, body: text, people: text, project: id }),
+    z.object({
+      ...time,
+      title,
+      body: text,
+      people: text,
+      project: id,
+      teamsId: z.string().min(1).max(2048).optional(),
+      inactive: flag.optional(),
+      minute: id.max(59).optional(),
+      endMinute: id.max(59).optional(),
+      endHour: id.max(23).optional(),
+      endDay: int.optional(),
+    }),
   ),
   slots: z.array(z.object({ ...time, task: id })),
   state: z.object({
