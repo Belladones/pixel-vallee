@@ -7,6 +7,10 @@ export function front(c = config) {
   const assets = new Map(
     [
       "adapters/canvas/companion.js",
+      "adapters/canvas/valley.js",
+      "adapters/ui/dashboard.js",
+      "domain/dashboard.js",
+      "dashboard.css",
       "adapters/canvas/scene.js",
       "domain/initial.js",
       "domain/companions.js",

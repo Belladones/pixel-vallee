@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Pixel Vallée · Mon espace</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="dashboard.css" />
   </head>
   <body>
     <form id="login" hidden>
@@ -20,6 +21,7 @@
     <div id="pixelProjets" inert>
       <div class="layout">
         <aside>
+          <button id="mobileMenu" aria-expanded="false" aria-controls="pages">☰　Pixel Vallée</button>
           <div class="row pixel brand">
             <svg
               width="29"
@@ -31,15 +33,18 @@
               <path fill="#b49af6" d="M2 4h2v2h8V4h2v8h-2v2H4v-2H2Z" />
               <path fill="#fff3cd" d="M3 10h10v2h-2v2H5v-2H3Z" />
               <path fill="#392754" d="M4 8h2v3H4zm6 0h2v3h-2zM7 11h2v1H7Z" />
-            </svg>
+            </svg><span>Pixel Vallée</span>
           </div>
-          <nav aria-label="Pages"></nav>
+          <nav id="pages" aria-label="Pages"></nav>
+          <button id="customize" class="navOption">Personnaliser</button>
         </aside>
         <div class="main">
           <div class="split headline">
             <canvas id="short" width="52" height="44" hidden></canvas>
             <h2 id="heading"></h2>
+            <button id="find" aria-label="Rechercher dans Pixel Vallée" aria-keyshortcuts="Control+k Meta+k">Rechercher… <kbd>⌘ K</kbd></button>
             <div class="row">
+              <button id="mode"></button>
               <button id="pause" class="pad">Ⅱ Pause</button>
               <div class="gold row">
                 <svg
@@ -61,6 +66,7 @@
               </div>
             </div>
           </div>
+          <dialog id="palette"></dialog>
           <div id="feedback" role="status"></div>
           <div id="home">
             <div class="base">

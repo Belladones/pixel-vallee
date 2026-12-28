@@ -38,6 +38,10 @@ export async function sync(root, snapshot, restore) {
     restore,
     write: (body) => requestWorkspace(token, body),
     notify(reason) {
+      status.toggleAttribute(
+        "data-error",
+        !["saving", "saved"].includes(reason),
+      );
       const blocked = reason === "conflict";
       if (reason === "saving") {
         status.textContent = "Enregistrement…";

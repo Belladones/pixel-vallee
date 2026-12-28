@@ -1,3 +1,4 @@
+import { dashboard } from "./adapters/ui/dashboard.js";
 import { collection } from "./adapters/ui/collection.js";
 import { restoreCollection } from "./domain/companions.js";
 import { roomLayers } from "./adapters/canvas/layers.js";
@@ -299,7 +300,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     }
   }
   function frame() {
-    if (view === "home") {
+    if (view === "home" || view === "today") {
       if (dirty) backdrop();
       scene.context = ctx;
       scene.context.setTransform(1, 0, 0, 1, 0, 0);
@@ -320,6 +321,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       }
       if (!done) drawAnimal();
       overlay();
+      if (view === "today") q("#refuge")?.getContext("2d").drawImage(iso, 0, 0);
     }
     scene.context = (view === "home" ? mini : q("#short")).getContext("2d");
     scene.context.clearRect(0, 0, 52, 44);
@@ -614,7 +616,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     frame();
   }
   const pages = {
-    today: "Aujourd’hui",
+    today: "Accueil",
     projects: "Projets",
     jira: "Tickets Jira",
     calendar: "Agenda Teams",
@@ -634,7 +636,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
   ];
   icons.splice(4, 0, "M5 3h14v13l-5 5H5ZM14 21v-5h5M8 8h8M8 12h5");
   Object.keys(pages).forEach((key, i) => {
-    if (i === 0 || i === 4)
+    if (i === 0 || i === 5)
       el(q("nav"), "small", "", i ? "MON UNIVERS" : "ORGANISATION");
     let b = toggle(q("nav"), "", false, () => go(key));
     b.dataset.view = key;
@@ -642,16 +644,19 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' +
       icons[i] +
       '"/></svg>' +
+      "<span>" +
       [
-        "Jour",
+        "Accueil",
         "Projets",
-        "Jira",
+        "Tickets Jira",
         "Agenda",
         "Notes",
-        "Chambre",
-        "Amis",
+        "Ma chambre",
+        "Compagnons",
         "Boutique",
-      ][i];
+      ][i] +
+      "</span>";
+    b.title = pages[key];
     b.setAttribute("aria-label", pages[key]);
   });
   function nav() {
@@ -679,12 +684,18 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     );
   }
   function go(k) {
+    q("#mobileMenu").setAttribute("aria-expanded", "false");
+    if (k === "today") {
+      if (editing) arrange(false);
+      week = monday;
+    }
     view = k;
+    window.scrollTo(0, 0);
     close();
     say("");
     nav();
     q("#short").hidden = k === "home";
-    q("#heading").textContent = k === "home" ? "Pixel Vallée" : pages[k];
+    q("#heading").textContent = pages[k];
     q("#home").hidden = k !== "home";
     q("#work").hidden = ["home", "look", "shop"].includes(k);
     if (k === "home") {
@@ -976,42 +987,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       syncButton(head, "teams");
       calendar(false);
     } else {
-      const open = tasks.filter(
-        (t) =>
-          !t.inactive &&
-          t.status !== 2 &&
-          t.project >= 0 &&
-          ((t.due != null && t.due <= today) ||
-            slots.some((s) => s.task === t && s.day === today)),
-      );
-      cover(
-        label(today, { weekday: "long", day: "numeric", month: "long" }),
-        "Mes priorités",
-        2,
-      );
-      const row = el(work, "div", "split space");
-      el(row, "h3", "", "À faire aujourd’hui");
-      button(row, "primary pink", "＋ Mission", () => editor());
-      const list = el(work, "div", "blank");
-      if (!open.length)
-        el(list, "p", "", "Tout est terminé pour aujourd’hui !");
-      open.forEach((t) => {
-        const line = el(list, "div", "row line");
-        const b = button(line, "details", t.title, () => editor(t));
-        el(b, "small", "", (t.key || "Mission") + " · " + projects[t.project]);
-        if (!t.jiraId)
-          button(line, "pad", t.paid ? "Terminer" : "✓ +20 pts", () => {
-            move(t, 2);
-            board();
-          });
-      });
-      const a = el(work, "div", "split space");
-      el(a, "h3", "", "Réunions");
-      button(a, "pad", "Voir la semaine →", () => go("calendar"));
-      meetings
-        .filter((e) => !e.inactive && e.day === today)
-        .sort((a, b) => a.hour - b.hour)
-        .forEach(meetingRow);
+      drawDashboard(work);
     }
   }
   function syncButton(parent, kind) {
@@ -1762,7 +1738,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       }
     }).observe(R);
   function pause() {
-    q("#pause").textContent = paused ? "▷ Animer" : "Ⅱ Pause";
+    q("#pause").textContent = paused ? "Animer" : "Pause";
   }
   q("#pause").onclick = () => {
     paused = !paused;
@@ -1806,7 +1782,39 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
   previewsWorld();
   updateTools();
   pause();
-  go("projects");
+  const drawDashboard = dashboard(R, {
+    data: () => ({ projects, tasks, meetings, slots, notes, state, today }),
+    label,
+    go,
+    priorities,
+    openNote,
+    noteEdit,
+    paint: frame,
+    redraw: () => {
+      if (view === "today") board();
+    },
+    finish: (t) => {
+      move(t, t.status === 2 ? 0 : 2);
+      board();
+    },
+    project: (i) => {
+      project = i;
+      current = -1;
+      go("projects");
+    },
+    editor: (t) => {
+      if (view !== "today") go("today");
+      week = monday;
+      editor(t);
+    },
+    meetingEdit: (m) => {
+      if (view !== "today") go("today");
+      if (m) week = m.day - ((dateOf(m.day).getUTCDay() + 6) % 7);
+      else week = monday;
+      meetingEdit(m, m ? null : available().find((s) => s.day === today));
+    },
+  });
+  go("today");
   choose(favorite < 0 ? 0 : favorite);
   let last = 0;
   function animate(now) {
@@ -1815,7 +1823,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       tick++;
       if (party > 0) party--;
       last = now;
-      if (view === "home") stepPet();
+      if (view === "home" || view === "today") stepPet();
       frame();
     }
     requestAnimationFrame(animate);
