@@ -9,6 +9,8 @@ export function front(c = config) {
       "adapters/canvas/companion.js",
       "adapters/canvas/scene.js",
       "domain/initial.js",
+      "domain/companions.js",
+      "adapters/ui/collection.js",
       "domain/rooms.js",
       "adapters/canvas/interior.js",
       "adapters/canvas/layers.js",

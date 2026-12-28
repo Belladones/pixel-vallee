@@ -2,6 +2,10 @@
 
 Gestion de projets, Kanban, notes illustrées et agenda hebdomadaire avec un compagnon en pixel art. Importer et actualiser les tickets Jira Cloud et les réunions Teams avec [le guide de connexion](CONNEXIONS.md).
 
+## Compagnons
+
+Dans **Amis** ou **Boutique → Compagnons et couleurs**, essayez les cinq couleurs de chaque espèce. Le dragon Menthe est offert. Une adoption coûte 100 points, première couleur au choix incluse. Chaque autre couleur coûte 40 points pour cette espèce. Une mission terminée rapporte 20 points. Les achats sont équipés immédiatement et peuvent être rééquipés gratuitement. Les anciennes sauvegardes conservent le compagnon et la couleur en cours.
+
 ## Démarrage local
 
 Installer Node.js 24 avec npm. Depuis le dossier du dépôt, exécuter

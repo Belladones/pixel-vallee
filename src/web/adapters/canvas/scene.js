@@ -357,10 +357,6 @@ export function createScene({ ctx, bg, getTheme, clean, animation }) {
     r,
     oval,
     star,
-    poly,
-    dark,
-    cream,
-    shade,
     animation,
   });
   return {

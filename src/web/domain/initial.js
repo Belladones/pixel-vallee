@@ -1,3 +1,4 @@
+import { restoreCollection } from "./companions.js";
 export function emptyWorkspace() {
   const state = {
     name: "Pip",
@@ -10,6 +11,7 @@ export function emptyWorkspace() {
     money: 0,
     joy: 60,
   };
+  restoreCollection(state);
   const objects = [
     ["Bureau", 17, 94, 23, 52, 36],
     ["Lit", 104, 27, 60, 36, 26],

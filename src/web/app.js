@@ -1,3 +1,5 @@
+import { collection } from "./adapters/ui/collection.js";
+import { restoreCollection } from "./domain/companions.js";
 import { roomLayers } from "./adapters/canvas/layers.js";
 import {
   createRooms,
@@ -57,15 +59,6 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
   function say(s) {
     q("#feedback").textContent = s;
   }
-  const species = [
-    "Dragon",
-    "Renard",
-    "Elfe",
-    "Sorcière",
-    "Fae",
-    "Loup-garou",
-    "Vampire",
-  ];
   let view = "home",
     paused = matchMedia("(prefers-reduced-motion: reduce)").matches,
     tick = 4,
@@ -331,22 +324,17 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     scene.context = (view === "home" ? mini : q("#short")).getContext("2d");
     scene.context.clearRect(0, 0, 52, 44);
     pet(26, 40);
-    if (view === "look")
-      R.querySelectorAll(".pet canvas").forEach((cv, i) => {
+    if (view === "look" || view === "shop") {
+      R.querySelectorAll(".portrait").forEach((cv) => {
+        const { kind, color, custom } = cv.dataset;
         scene.context = cv.getContext("2d");
         scene.context.clearRect(0, 0, 52, 44);
-        pet(
-          26,
-          40,
-          i,
-          i === state.kind ? state.color : defaults[i],
-          i === state.kind,
-        );
+        pet(26, 40, +kind, +color, custom === "yes", true);
       });
+    }
     scene.context = ctx;
   }
-  const defaults = [1, 2, 1, 0, 3, 4, 0],
-    picker = q("#furniture");
+  const picker = q("#furniture");
   let placing = false;
   function controls() {
     picker.replaceChildren(new Option("Choisir un élément", "-1"));
@@ -715,8 +703,24 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
     refresh();
   }
   q("#decor").onclick = () => go("shop");
-  function shop() {
+  function showFriends() {
+    collection(
+      tray,
+      state,
+      (name, tone) => {
+        party = 12;
+        say(name + " · " + tone + " équipé");
+        refresh();
+      },
+      frame,
+    );
+  }
+  function shop(friends = false) {
     panel("Boutique & inventaire", "shop");
+    const tabs = el(tray, "div", "row shopTabs");
+    toggle(tabs, "Décorations", !friends, () => shop());
+    toggle(tabs, "Compagnons et couleurs", friends, () => shop(true));
+    if (friends) return showFriends();
     el(
       tray,
       "small",
@@ -769,21 +773,8 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
   }
   function look() {
     panel("Choisir mon compagnon", "look");
-    const grid = el(tray, "div", "critters");
-    species.forEach((s, i) => {
-      const b = button(grid, "pet", "", () => {
-        state.kind = i;
-        state.color = defaults[i];
-        party = 12;
-        look();
-        refresh();
-      });
-      b.setAttribute("aria-pressed", String(state.kind === i));
-      let cv = el(b, "canvas");
-      cv.width = 52;
-      cv.height = 44;
-      el(b, "span", "", (state.kind === i ? "✓ " : "") + s);
-    });
+    showFriends();
+    el(tray, "h3", "", "Personnaliser mon compagnon actif");
     const row = el(tray, "div", "row"),
       nm = field(row, "Prénom", state.name);
     nm.maxLength = 10;
@@ -791,23 +782,12 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       state.name = nm.value.trim() || "Pip";
       refresh();
     };
-    const hue = field(row, "Couleur", state.color, "select", [
-      "Lavande",
-      "Menthe",
-      "Abricot",
-      "Rose",
-      "Brume",
-    ]);
     const hat = field(row, "Accessoire", state.hat, "select", [
       "Aucun",
       "Pousse",
       "Chapeau de mage",
       "Nœud rose",
     ]);
-    hue.onchange = () => {
-      state.color = +hue.value;
-      refresh();
-    };
     hat.onchange = () => {
       state.hat = +hat.value;
       refresh();
@@ -1815,6 +1795,7 @@ import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
       }))
         list.splice(0, list.length, ...saved[key]);
       state = saved.state;
+      restoreCollection(state);
       rooms = createRooms(saved.objects, state.layouts, true);
       objects = rooms[theme];
       project = saved.project;

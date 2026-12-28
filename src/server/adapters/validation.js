@@ -70,6 +70,15 @@ const fields = {
   state: z.object({
     name: title,
     kind: id.max(6),
+    collection: z
+      .array(
+        z
+          .array(id.max(4))
+          .max(5)
+          .refine((colors) => new Set(colors).size === colors.length),
+      )
+      .length(7)
+      .optional(),
     color: id.max(4),
     hat: id.max(3),
     money: id,
