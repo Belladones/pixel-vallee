@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { front } from "./front.js";
-import { config } from "./config.js";
+import { config } from "./src/server/config.js";
 const backend = await api();
 backend.listen(config.API_PORT, config.API_HOST);
 const web = front().listen(config.PORT, config.HOST, () =>

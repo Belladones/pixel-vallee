@@ -14,10 +14,12 @@ npm start
 
 Ouvrir [Pixel Vallée](http://127.0.0.1:8780). Le fichier HTML seul ne suffit plus. Le premier accès initialise les exemples. SQLite conserve les données dans `data/pixel.db`. Le serveur ne lit pas les anciennes sauvegardes IndexedDB. Garder la version autonome pour consulter ces données.
 
-## Architecture
+## Architecture hexagonale
 
-- **Front** — `index.html`, `style.css`, `app.js` et `client.js`. Le serveur `front.js` ne sert que ces fichiers et relaie les appels API sur la même origine.
-- **API** — `api.js` authentifie la clé, contrôle la révision et valide les données avec `schema.js`. `store.js` fournit les pilotes SQLite et PostgreSQL.
+Le serveur et le navigateur ont chacun leur domaine, leurs cas d’usage et leurs adaptateurs. Voir [le guide d’architecture](ARCHITECTURE.md) pour les contrats et les tests.
+
+- **Front** — `src/web/` contient les ressources publiques. `front.js` sert une liste explicite de fichiers et relaie les appels API sur la même origine.
+- **API** — `api.js` assemble les composants de `src/server/`. Le stockage SQLite ou PostgreSQL est sélectionné au démarrage.
 - **Déploiement séparé** — lancer `npm run api` puis `npm run front` dans deux terminaux. Configurer API_URL sur le front si l’API change de machine. Garder l’API sur un réseau interne.
 - **Configuration** — copier `env.example` dans `.env`. Les valeurs sont lues au démarrage. HOST, PORT, API_HOST et API_PORT règlent les écoutes. SQLITE_FILE détermine le fichier local. DATABASE_URL active PostgreSQL. DB_POOL borne les connexions par instance. MAX_BYTES limite chaque requête et chaque espace à 12 Mo par défaut.
 

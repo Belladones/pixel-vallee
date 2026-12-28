@@ -1,13 +1,30 @@
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { config } from "./config.js";
+import { config } from "./src/server/config.js";
 export function front(c = config) {
   const origin = c.API_URL || "http://127.0.0.1:" + c.API_PORT;
   const assets = new Map(
-    ["index.html", "app.js", "client.js", "style.css"].map((name) => [
+    [
+      "adapters/canvas/companion.js",
+      "adapters/canvas/scene.js",
+      "adapters/demo.js",
+      "adapters/http/workspace.js",
+      "adapters/ui/elements.js",
+      "adapters/ui/images.js",
+      "adapters/ui/sync.js",
+      "app.js",
+      "application/codec.js",
+      "application/planning.js",
+      "application/synchronize.js",
+      "domain/calendar.js",
+      "domain/navigation.js",
+      "domain/rewards.js",
+      "index.html",
+      "style.css",
+    ].map((name) => [
       "/" + name,
-      readFileSync(new URL(name, import.meta.url)),
+      readFileSync(new URL("./src/web/" + name, import.meta.url)),
     ]),
   );
   return createServer(async (req, res) => {

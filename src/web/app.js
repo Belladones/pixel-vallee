@@ -1,191 +1,49 @@
-import { sync } from "./client.js";
+import { planning } from "./application/planning.js";
+import { same, availableSlots } from "./domain/calendar.js";
+import { sync } from "./adapters/ui/sync.js";
+import { demoWorkspace } from "./adapters/demo.js";
+import { el, button, toggle } from "./adapters/ui/elements.js";
+import { files } from "./adapters/ui/images.js";
+import { createScene } from "./adapters/canvas/scene.js";
+import { dims, findPath } from "./domain/navigation.js";
+import { prices, moveMission, toggleDecoration } from "./domain/rewards.js";
 
 (async () => {
   const R = document.getElementById("pixelProjets"),
     q = (s) => R.querySelector(s),
     ctx = q("#iso").getContext("2d");
-  let C = ctx;
-  const dark = "#39284d",
-    wood = "#955061",
-    light = "#ed9969",
-    cream = "#ffedb5",
-    shade = "#603960";
-  function r(x, y, w, h, f) {
-    C.fillStyle = f;
-    C.fillRect(Math.floor(x), Math.floor(y), w, h);
-  }
-  function box(x, y, w, h, f, edge = dark) {
-    r(x, y, w, h, edge);
-    r(x + 1, y + 1, w - 2, h - 2, f);
-  }
-  function oval(x, y, w, h, f) {
-    for (let j = -h; j <= h; j++) {
-      let v = Math.round(w * Math.sqrt(1 - (j * j) / (h * h)));
-      r(x - v, y + j, 2 * v + 1, 1, f);
-    }
-  }
-  function star(x, y, f = cream) {
-    r(x - 2, y, 5, 1, f);
-    r(x, y - 2, 1, 5, f);
-  }
-  let seed = 5;
-  function random(max) {
-    seed = (seed * 16807) % 2147483647;
-    return seed % max;
-  }
-  function plant(x, y) {
-    box(x - 5, y - 7, 11, 8, "#da7258");
-    r(x - 6, y - 7, 13, 2, "#ffb573");
-    for (let i = -1; i <= 1; i++) {
-      r(x + i * 2, y - 14, 1, 7, "#336361");
-      oval(x + i * 4, y - 15 + Math.abs(i) * 3, 3, 4, "#2d6360");
-      oval(x + i * 4, y - 16 + Math.abs(i) * 3, 2, 3, "#5fbc76");
-      r(x + i * 4 - 1, y - 17 + Math.abs(i) * 3, 1, 3, "#c2e474");
-    }
-  }
-  function books(x, y, n) {
-    for (let i = 0; i < n; i++) {
-      let h = 9 + ((i * 7) % 6);
-      box(
-        x + 4 * i,
-        y - h,
-        5,
-        h,
-        ["#9a82e0", "#61b6af", "#ee796e", "#ffbd5b"][i % 4],
-      );
-      r(x + 4 * i + 1, y - h + 2, 3, 1, cream);
-    }
-  }
-  function ornament(i, x, y) {
-    if (i === 0) {
-      for (let j = 0; j < 7; j++) {
-        let xx = x - 30 + j * 10,
-          yy = y - 6 + Math.round(5 * Math.sin((j * Math.PI) / 6));
-        if (j < 6) r(xx, yy, 10, 1, shade);
-        r(xx, yy, 1, 3, dark);
-        oval(xx, yy + 4, 3, 3, "#ffb75a");
-        star(xx, yy + 4, "#fff8b6");
-      }
-    }
-    if (i === 1) {
-      box(x - 13, y - 17, 27, 18, "#70dbce");
-      r(x - 12, y - 11, 25, 9, "#5796cd");
-      r(x - 12, y - 3, 25, 2, "#eabb77");
-      r(x - 9, y - 7, 2, 5, "#488c61");
-      r(x + 6, y - 9, 2, 7, "#437e67");
-      oval(x, y - 9, 3, 2, "#ff9b55");
-      r(x - 4, y - 10, 2, 3, "#ffb355");
-      r(x + 2, y - 10, 1, 1, dark);
-      r(x - 13, y - 17, 27, 2, dark);
-      r(x - 10, y - 14, 1, 5, "#c2fff5");
-    }
-    if (i === 2) {
-      oval(x, y - 2, 8, 2, dark);
-      box(x - 4, y - 13, 9, 12, "#ffdfa1");
-      oval(x, y - 13, 10, 7, dark);
-      oval(x, y - 13, 9, 6, "#ed5f6b");
-      for (let dx of [-5, 0, 5])
-        oval(x + dx, y - 15 + Math.abs(dx) / 2, 1, 1, cream);
-    }
-    if (i === 3) {
-      for (let j = 0; j < 3; j++) {
-        oval(x + j * 8 - 8, y + Math.abs(j - 1) * 2, 9, 5, "#ca92d7");
-        oval(x + j * 8 - 8, y + Math.abs(j - 1) * 2 - 1, 8, 4, "#fff0dd");
-      }
-      r(x - 6, y, 2, 2, dark);
-      r(x + 5, y, 2, 2, dark);
-      r(x - 1, y + 2, 3, 1, wood);
-    }
-  }
+  // Calendar days use UTC ordinals built from the local civil date.
+  const todayDate = new Date();
+  const today = Math.floor(
+    Date.UTC(
+      todayDate.getFullYear(),
+      todayDate.getMonth(),
+      todayDate.getDate(),
+    ) / 86400000,
+  );
+  const monday = today - ((todayDate.getDay() + 6) % 7);
+  let { projects, state, tasks, objects, goals, meetings, notes, slots } =
+    demoWorkspace(monday);
+  const planner = planning({ tasks, meetings, notes, slots });
   const colors = [
     ["#b28aef", "#825bbc"],
     ["#80e2cb", "#40a49b"],
     ["#ffae79", "#c66560"],
     ["#fba3cc", "#bb679b"],
   ];
-  const projects = ["Refonte web", "Application mobile", "Maison"],
-    stages = ["À faire", "En cours", "Terminé"],
+  const stages = ["À faire", "En cours", "Terminé"],
     products = [
       "Guirlande solaire",
       "Aquarium",
       "Lampe champignon",
       "Coussin nuage",
-    ],
-    prices = [60, 100, 80, 40];
-  let state = {
-    name: "Pip",
-    color: 0,
-    hat: 1,
-    scarf: true,
-    on: [false, false, false, false],
-    owned: [false, false, false, false],
-    money: 100,
-    joy: 60,
-  };
-  let tasks = [
-    [
-      "WEB-42",
-      "Corriger le menu mobile",
-      0,
-      0,
-      "Tester la navigation sur petit écran.",
-    ],
-    [
-      "",
-      "Préparer la démo client",
-      0,
-      0,
-      "Prévoir les captures avant et après.",
-    ],
-    [
-      "WEB-38",
-      "Intégrer la page d’accueil",
-      0,
-      1,
-      "Vérifier le rendu des cartes.",
-    ],
-    ["", "Choisir les illustrations", 0, 1, ""],
-    ["WEB-31", "Revoir les contrastes", 0, 2, ""],
-    ["", "Valider la palette", 0, 2, ""],
-    ["APP-12", "Tester les notifications", 1, 0, ""],
-    ["", "Esquisser le profil", 1, 1, ""],
-    ["", "Ranger le bureau", 2, 0, ""],
-    ["", "Choisir une plante", 2, 1, ""],
-    ["WEB-49", "Optimiser les images", -1, 0, ""],
-    ["APP-21", "Revoir le formulaire", -1, 1, ""],
-  ].map(([key, title, project, status, note]) => ({
-    key,
-    title,
-    project,
-    status,
-    note,
-    images: [],
-    paid: status === 2,
-  }));
+    ];
   let project = 0,
     filter = 0,
     page = "home",
     drag = null;
   const happy = () => state.joy;
   const tray = q(".tray");
-  function el(parent, tag, cls = "", str = "") {
-    const e = document.createElement(tag);
-    e.className = cls;
-    e.textContent = str;
-    parent.append(e);
-    return e;
-  }
-  function button(parent, cls, str, fn) {
-    const b = el(parent, "button", cls, str);
-    b.type = "button";
-    b.onclick = fn;
-    return b;
-  }
-  function toggle(parent, text, active, fn) {
-    const b = button(parent, "toggle", text, fn);
-    b.setAttribute("aria-pressed", String(active));
-    return b;
-  }
   function say(s) {
     q("#feedback").textContent = s;
   }
@@ -198,14 +56,6 @@ import { sync } from "./client.js";
     "Loup-garou",
     "Vampire",
   ];
-  const tones = [
-    ["#b193fa", "#7753b5"],
-    ["#80e3bf", "#389b92"],
-    ["#ffac61", "#c4564d"],
-    ["#ff9fc6", "#c2548a"],
-    ["#98b7e5", "#4a5488"],
-  ];
-  Object.assign(state, { kind: 0, color: 1, hat: 0, scarf: true });
   let view = "home",
     paused = matchMedia("(prefers-reduced-motion: reduce)").matches,
     tick = 4,
@@ -219,801 +69,46 @@ import { sync } from "./client.js";
     bg = document.createElement("canvas");
   bg.width = 352;
   bg.height = 300;
-  const P = (x, y, z = 0) => [176 + x - y, 68 + (x + y) / 2 - z];
-  function poly(pts, color) {
-    const ys = pts.map((p) => p[1]);
-    for (let j = Math.ceil(Math.min(...ys)); j < Math.max(...ys); j++) {
-      let l = Infinity,
-        h = -Infinity;
-      for (let k = 0; k < pts.length; k++) {
-        let a = pts[k],
-          b = pts[(k + 1) % pts.length];
-        if (a[1] <= j != b[1] <= j) {
-          let x = a[0] + ((b[0] - a[0]) * (j - a[1])) / (b[1] - a[1]);
-          l = Math.min(l, x);
-          h = Math.max(h, x);
-        }
-      }
-      if (h >= l)
-        r(Math.floor(l), j, Math.ceil(h) - Math.floor(l) + 1, 1, color);
-    }
-  }
-  let oak = ["#ffc07f", "#bf6959", "#864461"],
-    lilac = ["#b39aea", "#8570cd", "#5e4796"],
-    white = ["#fff2cd", "#f4be99", "#cf8490"];
-  function cube(x, y, z, w, d, h, p = oak) {
-    const a = P(x, y, z + h),
-      b = P(x + w, y, z + h),
-      c = P(x + w, y + d, z + h),
-      e = P(x, y + d, z + h);
-    if (h) poly([e, c, P(x + w, y + d, z), P(x, y + d, z)], p[1]);
-    if (h) poly([b, c, P(x + w, y + d, z), P(x + w, y, z)], p[2]);
-    poly([a, b, c, e], p[0]);
-  }
-  function wall(dir, x, z, w, h, color) {
-    let u = 176 + dir * x,
-      v = 68 + x / 2 - z;
-    poly(
-      [
-        [u, v],
-        [u + w * dir, v + w / 2],
-        [u + w * dir, v + w / 2 - h],
-        [u, v - h],
-      ],
-      color,
-    );
-  }
   const worlds = ["Chalet enchanté", "Atelier de sorcier", "Loft cyberpunk"];
   let theme = 0,
     favorite = -1,
     editing = false;
-  const pick = (a, b, c) => [a, b, c][theme];
-  function glow(x, y, size, color) {
-    const g = C.createRadialGradient(x, y, 0, x, y, size);
-    g.addColorStop(0, color + "96");
-    g.addColorStop(0.4, color + "45");
-    g.addColorStop(1, color + "00");
-    r(x - size, y - size, size * 2, size * 2, g);
-  }
-  function tree(x, y, h) {
-    r(x - 2, y - h, 4, h, "#4e3643");
-    for (let i = 0; i < 6; i++) {
-      const w = ((6 - i) * h) / 22,
-        top = y - h * 0.52 - i * h * 0.098;
-      for (let j = 0; j < w * 1.6; j++) {
-        const a = Math.floor(j * 0.65) + random(3);
-        r(x - a, top + j, 2 * a + 1, 1, j < w * 1.25 ? "#29575a" : "#173e48");
-        r(x - a, top + j, a, 1, j < w * 1.1 ? "#63945a" : "#367560");
-      }
-    }
-  }
-  function bush(x, y, w, c) {
-    const sets = [
-      ["#143b47", "#22585a", "#337962", "#70ac57", "#b7cf65"],
-      ["#642f57", "#b84b72", "#ee7986", "#ffaca2", "#ffe0bd"],
-      ["#241d4d", "#453273", "#594595", "#9169c2", "#eaa0ce"],
-    ];
-    const pal = sets[c];
-    for (let i = 0; i < 16; i++) {
-      let a = x + random(w * 2) - w,
-        b = y + random(w) - w / 2,
-        s = 3 + random(7);
-      oval(a, b, s, s, pal[0]);
-      oval(a, b - 2, s, s - 2, pal[1]);
-      oval(a - 1, b - 4, s - 2, s - 3, pal[2]);
-      for (let j = 0; j < 7; j++)
-        r(
-          a + random(s * 2) - s,
-          b - 4 - random(5),
-          1 + random(4),
-          1 + random(2),
-          pal[3 + random(2)],
-        );
-    }
-  }
-  function city(x, y, w, h, t) {
-    r(x, y, w, h, t ? "#302557" : "#553770");
-    r(x, y, w, 2, t ? "#f162bc" : "#9772e1");
-    r(x + w - 4, y - 8, 1, 8, "#251d53");
-    r(x + w - 4, y - 9, 1, 2, "#ffb6ec");
-    for (let j = 4; j < h; j += 5)
-      for (let k = 2; k < w - 2; k += 4)
-        if (random(4))
-          r(
-            x + k,
-            y + j,
-            2,
-            2,
-            ["#61e4f6", "#ef63b5", "#a681ff", "#fe9e8d", "#1b163d"][random(5)],
-          );
-    if (t && w > 15) {
-      r(x + 1, y + 3, 1, h, "#eb57d0");
-      r(x + w - 3, y + 3, 1, h, "#8778ff");
-    }
-  }
-  function worldSky() {
-    const sky = C.createLinearGradient(0, -40, 0, 180);
-    sky.addColorStop(0, pick("#5e9d9c", "#191541", "#27154d"));
-    sky.addColorStop(0.48, pick("#ffce93", "#8651bc", "#de4c95"));
-    sky.addColorStop(1, pick("#216059", "#ed91a7", "#443386"));
-    r(0, -40, 352, 300, sky);
-    for (let i = 0; i < 130; i++) {
-      const x = random(352),
-        y = random(139) - 40;
-      if (i % 9) r(x, y, 1, 1, "#ffefd6");
-      else star(x, y);
-    }
-    let sun = pick("#fff7ab", "#fff8d4", "#ff83b6");
-    glow(44, 13, 64, sun);
-    oval(44, 13, 24, 24, sun);
-    if (theme === 1) {
-      oval(53, 5, 21, 21, "#43306d");
-      for (let i = 0; i < 6; i++) star(46 + random(20), random(25) - 5);
-    }
-    if (theme === 2)
-      for (let j = 0; j < 6; j++)
-        r(18, 10 + 5 * j, 53, 1 + Math.floor(j / 3), "#8f377c");
-    for (let i = 0; i < 25; i++) {
-      const x = random(340),
-        y = random(70) - 20;
-      r(x, y, 10 + random(60), 2, "#ffddc548");
-      r(x + 4, y - 2, random(27), 2, "#fff6dc40");
-    }
-    for (let i = 0; i < 352; i++) {
-      const h =
-        45 +
-        Math.floor(10 * Math.sin(i / 15) + 12 * Math.cos(i / 27)) +
-        random(4);
-      r(i, h, 1, 242 - h, pick("#58877b", "#583879", "#894088"));
-    }
-    if (theme === 0) {
-      for (let i = 0; i < 42; i++)
-        tree(random(366), 110 + random(70), 50 + random(73));
-      r(0, 148, 352, 120, "#388082");
-      for (let i = 0; i < 340; i++)
-        r(
-          random(352),
-          148 + random(102),
-          random(14) + 1,
-          1,
-          ["#96d4ab", "#215764", "#4fa594"][random(3)],
-        );
-      for (let i = 0; i < 2; i++) {
-        let x = i ? 343 : 6;
-        r(x - 6, 5, 13, 200, "#402a3f");
-        r(x - 4, 9, 5, 192, "#784043");
-        for (let j = 0; j < 15; j++)
-          bush(x + random(61) - 30, random(72) - 38, 16, j % 3 ? 0 : 1);
-      }
-      for (let i = 0; i < 65; i++) {
-        const x = random(352),
-          y = 209 - Math.abs(x - 176) * 0.45 + random(83);
-        bush(x, y, 13, random(6) === 0 ? 1 : 0);
-      }
-    } else if (theme === 1) {
-      for (let i = 0; i < 19; i++) {
-        const x = random(352),
-          y = 55 + random(95),
-          w = 6 + random(12);
-        r(x, y, w, 170, "#342959");
-        poly(
-          [
-            [x - 3, y],
-            [x + w / 2, y - w * 2],
-            [x + w + 3, y],
-          ],
-          "#241f48",
-        );
-        for (let j = 0; j < 10; j++) r(x + 3, y + j * 10 + 5, 2, 4, "#ffbf81");
-      }
-      for (let i = 0; i < 80; i++) {
-        let x = random(352),
-          y = random(130) + 133;
-        oval(x, y, 23, 9, "#342456");
-        oval(x, y - 5, 18, 8, "#684491");
-      }
-      for (let i = 0; i < 23; i++) {
-        let x = random(352),
-          y = 253 - Math.abs(x - 176) * 0.52 + random(33);
-        bush(x, y, 17, 2);
-      }
-    } else {
-      for (let i = 0; i < 32; i++)
-        city(i * 12, 18 + random(72), 14, 191, false);
-      for (let i = 0; i < 15; i++) city(i * 25, 58 + random(80), 26, 230, true);
-      for (let j = 0; j < 2; j++) {
-        let x = j ? 324 : 6;
-        box(x, 62, 20, 55, "#1c1a47", "#52eaff");
-        for (let i = 0; i < 3; i++) {
-          star(x + 10, 73 + 16 * i, "#ff6cdb");
-          r(x + 5, 77 + 16 * i, 11, 1, "#ff7ede");
-          r(x + 7, 80 + 16 * i, 7, 1, "#ff7ede");
-        }
-        glow(x + 9, 83, 27, "#ed24dc");
-      }
-      for (let i = 0; i < 15; i++)
-        city(i * 25, 245 - Math.abs(175 - i * 25) * 0.46, 27, 105, true);
-    }
-  }
-  function vines(x, y, n) {
-    r(x, y, 1, n, "#21453d");
-    for (let i = 0; i < n; i += 3) {
-      let s = random(2) ? 1 : -1;
-      oval(x + 2 * s, y + i, 2, 2, "#306346");
-      r(x + 2 * s, y + i - 1, 2, 2, random(2) ? "#95bc50" : "#5ca65b");
-      if (random(8) === 1) star(x + s * 4, y + i, cream);
-    }
-  }
-  function bottle(x, y, f) {
-    box(x - 4, y - 8, 9, 9, "#cdb1ff");
-    box(x - 2, y - 12, 5, 6, "#efd2b9");
-    r(x - 3, y - 5, 7, 4, f);
-    r(x - 2, y - 7, 1, 4, cream);
-    r(x - 1, y - 12, 3, 2, wood);
-  }
-  function backdrop() {
-    C = bg.getContext("2d");
-    C.setTransform(1, 0, 0, 1, 0, 40);
-    seed = 1829;
-    oak = pick(
-      ["#ffc682", "#b66a55", "#7d3b38"],
-      ["#cc8067", "#974264", "#5e3053"],
-      ["#8070c2", "#4e4386", "#372854"],
-    );
-    lilac = pick(
-      ["#76bd88", "#477969", "#285158"],
-      ["#b278dc", "#8751b8", "#4b387e"],
-      ["#ff72c6", "#b1409b", "#732f81"],
-    );
-    worldSky();
-    oval(176, 178, 142, 54, "#18112d66");
-    cube(0, 0, -12, 144, 144, 12, [wood, "#643858", "#432d54"]);
-    cube(0, 0, -6, 144, 144, 5, [wood, oak[1], oak[2]]);
-    cube(0, 0, -2, 144, 144, 2, [oak[2], oak[2], dark]);
-    const floorP = pick(
-      ["#efab72", "#f7ba7b", "#db9365", "#e7a166"],
-      ["#b96965", "#c97873", "#aa646c", "#d78075"],
-      ["#6557a0", "#7362af", "#524a88", "#66549a"],
-    );
-    for (let i = 0; i < 16; i++)
-      for (let j = -1; j < 5; j++) {
-        let x = j * 36 + (i % 3) * 12,
-          w = Math.min(144, x + 36) - Math.max(0, x);
-        if (w > 0) {
-          x = Math.max(0, x);
-          cube(x, i * 9, 0, w - 1, 8, 0, [floorP[random(4)]]);
-          for (let k = 0; k < 4; k++) {
-            let a = random(w);
-            cube(
-              x + a,
-              i * 9 + random(7),
-              0,
-              Math.min(w - a, random(12)),
-              1,
-              0,
-              [k % 2 ? "#ffffff1a" : "#30133418"],
-            );
-          }
-        }
-      }
-    for (let s of [-1, 1]) {
-      wall(s, 0, 0, 144, 69, pick("#95564e", "#52315d", "#261e50"));
-      for (let i = 0; i < 12; i++) {
-        if (theme === 0)
-          wall(s, i * 12, 0, 11, 66, s === 1 ? "#eb9e68" : "#be725a");
-        if (theme === 1)
-          for (let j = 0; j < 8; j++)
-            wall(
-              s,
-              i * 12 + (j % 2) * 4,
-              8 * j + 1,
-              11,
-              7,
-              j % 2 ? "#704275" : "#613969",
-            );
-        if (theme === 2)
-          wall(s, i * 12, 0, 11, 67, s === 1 ? "#423878" : "#362a64");
-      }
-      wall(s, 0, 0, 144, 7, dark);
-      wall(s, 0, 5, 144, 2, theme === 2 ? "#53e4ff" : oak[1]);
-      wall(s, 0, 63, 144, 7, dark);
-      wall(s, 0, 67, 144, 2, theme === 2 ? "#f75cbd" : oak[0]);
-      wall(s, 140, 0, 5, 68, dark);
-      wall(s, 141, 1, 2, 65, theme === 2 ? "#6cdeff" : oak[1]);
-    }
-    r(174, 1, 5, 68, dark);
-    r(176, 3, 2, 63, oak[1]);
-    wall(1, 31, 13, 81, 48, dark);
-    wall(1, 34, 15, 75, 44, oak[0]);
-    for (let i = 0; i < 8; i++)
-      wall(
-        1,
-        36,
-        17 + i * 5,
-        71,
-        5,
-        pick(
-          [
-            "#417663",
-            "#698f62",
-            "#c6bd70",
-            "#f8c56d",
-            "#ffdb93",
-            "#f9b37c",
-            "#ef8b79",
-            "#d17780",
-          ],
-          [
-            "#59449b",
-            "#8556ba",
-            "#ac6abd",
-            "#9765c8",
-            "#644ead",
-            "#524199",
-            "#413883",
-            "#332d72",
-          ],
-          [
-            "#202552",
-            "#423068",
-            "#974377",
-            "#ff729a",
-            "#ed629d",
-            "#af4a93",
-            "#713781",
-            "#452678",
-          ],
-        )[i],
-      );
-    oval(249, 67, 8, 8, theme === 2 ? "#ffcd68" : cream);
-    for (let i = 36; i < 107; i++) {
-      let h =
-        theme === 2
-          ? 5 + Math.floor(4 * Math.sin(Math.floor(i / 6) * 3)) + 6
-          : 6 + Math.round(3 * Math.sin(i / 5)) + random(4);
-      wall(1, i, 17, 1, h, pick("#488266", "#53397c", "#212557"));
-      if (theme === 2 && i % 3 === 0) wall(1, i, 19, 1, 2, "#51fbff");
-    }
-    for (let i of [59, 82]) wall(1, i, 16, 3, 42, dark);
-    wall(1, 36, 39, 71, 2, dark);
-    cube(31, 0, 13, 82, 6, 3, oak);
-    for (let x of [206, 285]) {
-      let y = 68 + (x - 176) / 2 - 59;
-      box(x - 5, y, 11, 47, lilac[2]);
-      r(x - 3, y + 2, 4, 43, lilac[0]);
-      r(x - 5, y + 29, 11, 3, cream);
-    }
-    for (let i = 0; i < 3; i++) {
-      const x = 17 + i * 17;
-      wall(-1, x, 42, 15, 16, dark);
-      wall(-1, x + 1, 43, 13, 14, oak[0]);
-      wall(-1, x + 2, 44, 11, 12, lilac[2]);
-      star(169 - x, 22 + x / 2, cream);
-    }
-    wall(-1, 84, 21, 35, 34, dark);
-    wall(-1, 86, 23, 31, 30, oak[0]);
-    wall(-1, 88, 25, 27, 26, lilac[2]);
-    oval(75, 78, 6, 6, pick("#ffa373", "#ffec93", "#ff64df"));
-    star(67, 86);
-    for (let i = 0; i < 139; i++) {
-      let x = 176 - i,
-        y = 68 + i / 2 - 62 + Math.sin((i / 139) * Math.PI) * 9;
-      r(x, y, 2, 1, dark);
-      if (i % 14 === 6) {
-        r(x, y, 1, 3, dark);
-        oval(x, y + 4, 2, 2, "#ffb559");
-        star(x, y + 4, theme === 2 ? "#71fff7" : cream);
-      }
-    }
-    if (theme === 0) {
-      for (let s of [-1, 1])
-        for (let i = 0; i < 145; i += 4) {
-          if (i > 51 && i < 109) continue;
-          let x = 176 + s * i,
-            y = i / 2;
-          oval(x, y, 5, 4, "#275139");
-          oval(x, y - 2, 4, 3, "#629746");
-          r(x - 2, y - 5, 4, 2, "#b3d661");
-          if (random(4) === 1) vines(x, y + 2, random(18) + 7);
-        }
-      for (let j = 0; j < 18; j++) {
-        let x = 34 + j * 5,
-          y = 143 + j * 2.5;
-        oval(x, y, 6, 4, "#275041");
-        if (j === 3 || j === 12) ornament(2, x, y + 5);
-        else if (j % 3 === 0) star(x, y - 4, "#ffe79d");
-      }
-    } else if (theme === 1) {
-      for (let i = 0; i < 5; i++) {
-        let x = 62 + i * 24,
-          y = 77 - i * 12;
-        r(x, y - 17, 1, 22, "#cd9458");
-        star(x, y + 5, "#ffdb68");
-        glow(x, y + 5, 10, "#ffc056");
-      }
-      for (let j = 0; j < 8; j++) {
-        let x = 28 + j * 6,
-          y = 144 + j * 3;
-        let h = 10 + random(21);
-        poly(
-          [
-            [x - 5, y],
-            [x, y - h],
-            [x + 5, y],
-          ],
-          "#7746a8",
-        );
-        poly(
-          [
-            [x - 4, y],
-            [x, y - h],
-            [x, y],
-          ],
-          "#e585ff",
-        );
-        star(x, y - h, "#ffd7fa");
-      }
-    } else {
-      for (let i of [0, 1, 2]) wall(-1, 69, 34 + i * 6, 10, 2, "#66ffff");
-      for (let i = 0; i < 6; i++)
-        wall(1, 121, 22 + i * 5, 12, 2, i % 2 ? "#ff4dc4" : "#63ffff");
-      for (let s of [-1, 1])
-        wall(s, 0, 61, 140, 1, s === 1 ? "#ff68c8" : "#36e8ff");
-    }
-    if (state.on[0]) ornament(0, 246, 46);
-    C = ctx;
-    dirty = false;
-  }
-  const objects = [
-    ["Bureau", 17, 94, 23, 52, 36],
-    ["Lit", 104, 27, 60, 36, 26],
-    ["Bibliothèque", 14, 37, 18, 42, 37],
-    ["Plante", 34, 16, 15, 15, 21],
-    ["Tabouret", 43, 93, 15, 15, 15],
-    ["Tapis", 80, 84, 66, 57, 3],
-    ["Table de nuit", 58, 15, 19, 19, 16],
-    ["Aquarium", 102, 118, 23, 15, 21],
-    ["Lampe champignon", 126, 64, 15, 15, 21],
-    ["Coussin nuage", 74, 119, 24, 13, 10],
-  ].map(([name, x, y, w, d, h], i) => ({ name, x, y, w, d, h, i, rot: false }));
   function active() {
     return objects.filter((o) => o.i < 7 || state.on[o.i - 6]);
   }
-  function dims(o) {
-    return o.rot ? [o.d, o.w] : [o.w, o.d];
-  }
-  function furniture(o) {
-    let { x, y, i, rot } = o,
-      [w, d] = dims(o),
-      [u, v] = P(x, y);
-    const X = x - w / 2,
-      Y = y - d / 2;
-    function part(dx, dy, z, a, b, h, p) {
-      if (rot) cube(X + dy, Y + dx, z, b, a, h, p);
-      else cube(X + dx, Y + dy, z, a, b, h, p);
-    }
-    if (i === 5) {
-      for (let [n, color] of [
-        [0, lilac[2]],
-        [2, "#f9d99f"],
-        [5, lilac[1]],
-        [8, lilac[0]],
-      ])
-        part(n, n, 1, 66 - 2 * n, 57 - 2 * n, 0, [color]);
-      for (let a of [-1, 1]) star(u + a * 34, v, cream);
-      return;
-    }
-    oval(
-      u,
-      v + 2,
-      Math.round((w + d) * 0.47),
-      Math.round((w + d) * 0.2),
-      "#83465966",
-    );
-    if (i === 0) {
-      for (let dx of [1, 18]) for (let dy of [1, 47]) part(dx, dy, 0, 4, 4, 17);
-      part(0, 0, 16, 23, 52, 4);
-      if (theme === 2) {
-        part(6, 23, 20, 5, 6, 5, lilac);
-        part(5, 12, 24, 3, 28, 18, [dark, dark, dark]);
-        for (let j = 0; j < 6; j++)
-          part(
-            8,
-            14,
-            26 + j * 2,
-            1,
-            10 + (j % 3) * 5,
-            1,
-            Array(3).fill(j % 2 ? "#91edd9" : "#e596c0"),
-          );
-        part(13, 17, 20, 6, 19, 1, white);
-        glow(u, v - 27, 19, "#46eeff");
-      } else {
-        part(5, 14, 20, 14, 21, 2, [wood, wood, dark]);
-        part(5, 15, 22, 13, 9, 1, white);
-        part(5, 25, 22, 13, 9, 1, white);
-        for (let j = 0; j < 3; j++)
-          part(7 + 3 * j, 16, 23, 1, 6, 1, [wood, wood, wood]);
-        if (!theme) plant(u + 14, v - 26);
-        else {
-          bottle(u + 16, v - 26, "#ff77e0");
-          bottle(u + 9, v - 23, "#62f9ed");
-        }
-      }
-      plant(...P(X + (rot ? 46 : 10), Y + (rot ? 10 : 46), 21));
-    }
-    if (i === 1) {
-      part(0, 0, 0, 60, 36, 8);
-      part(55, 0, 7, 5, 36, 20);
-      part(1, 1, 8, 54, 34, 6, white);
-      part(40, 5, 14, 12, 26, 4, white);
-      part(0, 0, 11, 36, 36, 6, lilac);
-      part(32, 0, 16, 5, 36, 2, white);
-      for (let j = 0; j < 3; j++)
-        for (let k = 0; k < 3; k++)
-          star(...P(X + 7 + j * 9, Y + 7 + k * 9, 18), cream);
-    }
-    if (i === 2) {
-      part(0, 0, 0, 18, 42, 33, [light, wood, shade]);
-      for (let j = 0; j < 2; j++) {
-        part(0, 0, 2 + j * 15, 19, 42, 2);
-        for (let k = 0; k < 9; k++) {
-          const f = ["#e69079", "#7dd5bb", "#ae8fe3", "#fdd47c"][k % 4];
-          part(16, 2 + k * 4, 4 + j * 15, 3, 3, 8 + ((j + k) % 4), [
-            cream,
-            f,
-            f,
-          ]);
-        }
-      }
-      part(0, 0, 32, 19, 43, 3);
-      if (theme === 0) {
-        plant(u - 10, v - 30);
-        books(u + 2, v - 37, 3);
-      }
-      if (theme === 1) {
-        for (let j = -1; j < 2; j++)
-          bottle(
-            u + 11 * j,
-            v - 35 - 5 * j,
-            ["#ff82b4", "#5bffab", "#f9d445"][j + 1],
-          );
-      }
-      if (theme === 2) {
-        box(u - 12, v - 49, 25, 15, "#201e48", "#64e9fb");
-        r(u - 8, v - 42, 16, 2, "#ff6fd0");
-        star(u, v - 42, "#fff495");
-      }
-    }
-    if (i === 3) {
-      plant(u, v);
-      oval(u - 5, v - 18, 5, 4, "#429865");
-      oval(u + 4, v - 19, 4, 6, "#80c972");
-      if (theme === 1) star(u, v - 24);
-    }
-    if (i === 4) {
-      part(2, 2, 0, 11, 11, 10);
-      part(0, 0, 9, 15, 15, 5, lilac);
-    }
-    if (i === 6) {
-      part(0, 0, 0, 19, 19, 15);
-      part(0, 0, 15, 19, 19, 2, white);
-      if (theme === 0) ornament(2, u, v - 16);
-      else {
-        oval(u, v - 18, 8, 2, dark);
-        oval(u, v - 25, 8, 8, theme === 1 ? "#ba80fa" : "#69ebff");
-        oval(u - 3, v - 28, 2, 2, cream);
-        star(u + 5, v - 24);
-        glow(u, v - 25, 19, theme === 1 ? "#bf68fd" : "#36ffee");
-      }
-    }
-    if (i >= 7) ornament(i - 6, u, v);
-  }
   let sleeping = false,
     walking = false;
-  function pet(x, y, k = state.kind, col = state.color, custom = true) {
-    const [a, b] = tones[col],
-      skin = k === 6 ? "#f6e5f5" : "#ffd5ac",
-      human = [2, 3, 4, 6].includes(k),
-      fur = k === 6 ? "#44305f" : a;
-    const blink = sleeping || tick % 44 < 2,
-      wave = Math.round(2 * Math.sin(tick * 0.52)),
-      bob = Math.round(Math.sin(tick * 0.29)),
-      flight = k === 4 ? 4 + wave : 0;
-    x = Math.round(x);
-    y = Math.round(y);
-    oval(x, y, 13, 3, "#3b204957");
-    y -=
-      flight + Math.round(party > 0 ? Math.abs(Math.sin(tick * 0.6)) * 6 : 0);
-    function blob(dx, dy, w, h, f) {
-      oval(x + dx, y + dy, w, h, dark);
-      oval(x + dx, y + dy, w - 1, h - 1, f);
-    }
-    function shape(arr, f) {
-      poly(
-        arr.map(([i, j]) => [x + i, y + j]),
-        f,
-      );
-    }
-    for (const s of [-1, 1]) {
-      if (k === 0 || k === 4 || k === 6) {
-        let f = k === 4 ? "#bffaff" : k === 6 ? "#ab365c" : b;
-        if (k === 4) {
-          blob(s * 12, -14 + wave, 6, 8, f);
-          blob(s * 11, -7 - wave, 5, 4, "#fff5b7");
-        } else {
-          shape(
-            [
-              [s * 5, -6],
-              [s * 14, -18 + wave],
-              [s * 20, -17 + wave],
-              [s * 17, -6],
-              [s * 13, -8],
-              [s * 9, -4],
-            ],
-            dark,
-          );
-          shape(
-            [
-              [s * 6, -7],
-              [s * 14, -16 + wave],
-              [s * 18, -16 + wave],
-              [s * 16, -9],
-              [s * 12, -10],
-              [s * 10, -6],
-            ],
-            f,
-          );
-        }
-      }
-      if (!human && s === 1) {
-        blob(11, -5 + wave, 6, 4, b);
-        blob(16, -8 + wave, 4, 5, k === 0 ? a : cream);
-      }
-      blob(
-        s * 4,
-        -2 + (walking && tick % 6 < 3 === (s === 1) ? 1 : 0),
-        3,
-        2,
-        human ? shade : b,
-      );
-    }
-    blob(0, -7, 8, 7, k === 6 ? "#913753" : b);
-    oval(x, y - 7, 4, 5, human ? a : cream);
-    for (let s of [-1, 1]) blob(7 * s, -7 + bob, 2, 3, human ? skin : a);
-    y += bob;
-    if (!human)
-      for (let s of [-1, 1]) {
-        shape(
-          [
-            [s * 10, -16],
-            [s * 11, -30],
-            [s * 2, -22],
-          ],
-          dark,
-        );
-        shape(
-          [
-            [s * 9, -18],
-            [s * 10, -27],
-            [s * 4, -22],
-          ],
-          k === 0 ? cream : "#ff98a0",
-        );
-        if (k === 0) {
-          blob(s * 5, -24, 2, 4, "#ffd678");
-        }
-        if (k === 5)
-          shape(
-            [
-              [s * 8, -18],
-              [s * 15, -14],
-              [s * 8, -9],
-            ],
-            b,
-          );
-      }
-    if (human) {
-      blob(0, -17, 12, 11, fur);
-      for (let s of [-1, 1]) {
-        blob(s * 9, -13, 3, 7, fur);
-        if (k === 2 || k === 4) {
-          shape(
-            [
-              [s * 7, -13],
-              [s * 17, -19],
-              [s * 10, -10],
-            ],
-            dark,
-          );
-          shape(
-            [
-              [s * 8, -13],
-              [s * 15, -17],
-              [s * 10, -11],
-            ],
-            skin,
-          );
-        }
-      }
-    }
-    blob(0, -16, 11, 9, human ? skin : a);
-    if (human) {
-      oval(x - 3, y - 22, 7, 3, fur);
-      oval(x + 5, y - 21, 4, 3, fur);
-      r(x - 7, y - 23, 4, 1, cream);
-    } else {
-      oval(x, y - 12, 8, 4, cream);
-      if (k === 0) {
-        star(x, y - 21, "#fff7a4");
-        r(x - 2, y - 13, 1, 1, dark);
-        r(x + 2, y - 13, 1, 1, dark);
-      } else r(x - 1, y - 14, 3, 2, dark);
-    }
-    for (let s of [-1, 1]) {
-      r(x + s * 5 - 1, y - 16, 3, blink ? 1 : 4, dark);
-      if (sleeping) r(x + s * 5 - 2, y - 15, 4, 1, dark);
-      if (!blink)
-        r(x + s * 5 - 1, y - 16, 1, 1, k === 6 ? "#ff3657" : "#ffffff");
-      r(x + s * 7 - 1, y - 12, 3, 1, "#ed818c");
-    }
-    r(x - 1, y - 11, 3, 1, dark);
-    if (k === 6) {
-      r(x - 2, y - 11, 1, 2, "white");
-      r(x + 2, y - 11, 1, 2, "white");
-    }
-    if (custom && state.scarf) {
-      r(x - 7, y - 8, 15, 2, "#ee4466");
-      r(x + 5, y - 7, 3, 5, "#ff746d");
-    }
-    if (k === 3 || (custom && state.hat === 2)) {
-      shape(
-        [
-          [-12, -23],
-          [-5, -33],
-          [5, -36],
-          [3, -32],
-          [11, -23],
-        ],
-        dark,
-      );
-      shape(
-        [
-          [-10, -23],
-          [-4, -32],
-          [3, -34],
-          [1, -31],
-          [9, -23],
-        ],
-        b,
-      );
-      oval(x, y - 23, 14, 2, dark);
-      star(x - 3, y - 27, cream);
-    }
-    if (custom && state.hat === 1) {
-      r(x, y - 30, 1, 6, "#275e51");
-      oval(x + 2, y - 30, 3, 2, "#91df57");
-      oval(x - 2, y - 28, 2, 1, "#5ea841");
-    }
-    if (custom && state.hat === 3) {
-      blob(5, -23, 3, 2, "#fc5c80");
-      blob(10, -23, 3, 2, "#fc5c80");
-    }
-    if (k === 4 || k === 2) star(x - 7, y - 22, "#ffdd56");
-    if (party > 0) {
-      for (let s of [-1, 1]) star(x + 17 * s, y - 27 + wave, cream);
-      oval(x - 2, y - 36, 2, 2, "#ff5677");
-      oval(x + 2, y - 36, 2, 2, "#ff5677");
-      shape(
-        [
-          [-4, -36],
-          [4, -36],
-          [0, -31],
-        ],
-        "#ff5677",
-      );
-    }
-  }
+  const scene = createScene({
+    ctx,
+    bg,
+    getTheme: () => theme,
+    getState: () => state,
+    clean: () => {
+      dirty = false;
+    },
+    animation: () => ({ state, sleeping, walking, tick, party }),
+  });
+  const {
+    r,
+    box,
+    oval,
+    star,
+    random,
+    ornament,
+    wood,
+    cream,
+    P,
+    poly,
+    cube,
+    pick,
+    glow,
+    tree,
+    bush,
+    city,
+    backdrop,
+    furniture,
+    pet,
+  } = scene;
   const acts = ["Balade", "Bureau", "Lecture", "Jardin", "Sieste"];
   const routine = [0, 1, 2, 3, 0, 4],
     targets = [5, 0, 2, 3, 1];
@@ -1044,61 +139,7 @@ import { sync } from "./client.js";
       y: Math.min(137, Math.max(7, y)),
     };
   }
-  function path(dest) {
-    const grid = 36,
-      id = (x, y) =>
-        Math.min(35, Math.max(0, Math.round(x / 4))) +
-        grid * Math.min(35, Math.max(0, Math.round(y / 4)));
-    let start = id(critter.x, critter.y),
-      end = id(dest.x, dest.y),
-      queue = [start],
-      came = new Map([[start, -1]]),
-      solid = active().filter((o) => ![4, 5, 9].includes(o.i));
-    for (let i = 0; i < queue.length; i++) {
-      let a = queue[i];
-      if (a === end) break;
-      for (let step of [
-        1,
-        -1,
-        grid,
-        -grid,
-        grid + 1,
-        grid - 1,
-        -grid + 1,
-        -grid - 1,
-      ]) {
-        let b = a + step,
-          x = (b % grid) * 4,
-          y = Math.floor(b / grid) * 4;
-        if (
-          x < 4 ||
-          x > 140 ||
-          y < 4 ||
-          y > 140 ||
-          Math.abs((a % grid) - (b % grid)) > 1 ||
-          came.has(b)
-        )
-          continue;
-        if (
-          b !== end &&
-          solid.some((o) => {
-            let [w, d] = dims(o);
-            return (
-              Math.abs(x - o.x) < w / 2 + 3 && Math.abs(y - o.y) < d / 2 + 3
-            );
-          })
-        )
-          continue;
-        came.set(b, a);
-        queue.push(b);
-      }
-    }
-    let result = [dest];
-    if (came.has(end))
-      for (let j = end; j !== start; j = came.get(j))
-        result.unshift({ x: (j % grid) * 4, y: Math.floor(j / grid) * 4 });
-    return result;
-  }
+  const path = (dest) => findPath(critter, dest, active());
   function visit(i, byHand = false) {
     action = i;
     manual = byHand;
@@ -1152,11 +193,11 @@ import { sync } from "./client.js";
     if (!moving && action === 0 && rest % 30 < 12)
       y -= Math.round(6 * Math.sin(((rest % 30) / 12) * Math.PI));
     if (sleeping) {
-      C.save();
-      C.translate(x, y);
-      C.scale(1, 0.77);
+      scene.context.save();
+      scene.context.translate(x, y);
+      scene.context.scale(1, 0.77);
       pet(0, 0);
-      C.restore();
+      scene.context.restore();
       for (let i = 0; i < 3; i++) {
         let j = (tick + 12 * i) % 36,
           U = x + 9 + Math.floor(j / 4),
@@ -1254,10 +295,10 @@ import { sync } from "./client.js";
   function frame() {
     if (view === "home") {
       if (dirty) backdrop();
-      C = ctx;
-      C.setTransform(1, 0, 0, 1, 0, 0);
-      C.drawImage(bg, 0, 0);
-      C.translate(0, 40);
+      scene.context = ctx;
+      scene.context.setTransform(1, 0, 0, 1, 0, 0);
+      scene.context.drawImage(bg, 0, 0);
+      scene.context.translate(0, 40);
       const list = active().sort(
         (a, b) => (a.i === 5 ? -1 : a.x + a.y) - (b.i === 5 ? -1 : b.x + b.y),
       );
@@ -1296,13 +337,13 @@ import { sync } from "./client.js";
       if (!done) drawAnimal();
       overlay();
     }
-    C = (view === "home" ? mini : q("#short")).getContext("2d");
-    C.clearRect(0, 0, 52, 44);
+    scene.context = (view === "home" ? mini : q("#short")).getContext("2d");
+    scene.context.clearRect(0, 0, 52, 44);
     pet(26, 40);
     if (view === "look")
       R.querySelectorAll(".pet canvas").forEach((cv, i) => {
-        C = cv.getContext("2d");
-        C.clearRect(0, 0, 52, 44);
+        scene.context = cv.getContext("2d");
+        scene.context.clearRect(0, 0, 52, 44);
         pet(
           26,
           40,
@@ -1311,7 +352,7 @@ import { sync } from "./client.js";
           i === state.kind,
         );
       });
-    C = ctx;
+    scene.context = ctx;
   }
   const defaults = [1, 2, 1, 0, 3, 4, 0],
     picker = q("#furniture");
@@ -1485,10 +526,10 @@ import { sync } from "./client.js";
     worldsUI.forEach((b, i) => {
       theme = i;
       backdrop();
-      C = ctx;
-      C.setTransform(1, 0, 0, 1, 0, 0);
-      C.drawImage(bg, 0, 0);
-      C.translate(0, 40);
+      scene.context = ctx;
+      scene.context.setTransform(1, 0, 0, 1, 0, 0);
+      scene.context.drawImage(bg, 0, 0);
+      scene.context.translate(0, 40);
       active()
         .sort(
           (a, b) => (a.i === 5 ? -1 : a.x + a.y) - (b.i === 5 ? -1 : b.x + b.y),
@@ -1617,9 +658,9 @@ import { sync } from "./client.js";
         cv = el(card, "canvas");
       cv.width = 68;
       cv.height = 26;
-      C = cv.getContext("2d");
+      scene.context = cv.getContext("2d");
       ornament(i, 34, [12, 22, 23, 12][i]);
-      C = ctx;
+      scene.context = ctx;
       el(card, "b", "", name);
       const owned = state.owned[i],
         missing = prices[i] - state.money;
@@ -1634,12 +675,7 @@ import { sync } from "./client.js";
             ? "Manque " + missing + " pts"
             : "Acheter · " + prices[i] + " pts",
         () => {
-          if (!owned) {
-            if (state.money < prices[i]) return;
-            state.money -= prices[i];
-            state.owned[i] = true;
-          }
-          state.on[i] = !state.on[i];
+          if (!toggleDecoration(state, i)) return;
           chosen = i > 0 && state.on[i] ? i + 6 : -1;
           say(
             name +
@@ -1713,14 +749,11 @@ import { sync } from "./client.js";
     frame();
   }
   function move(t, n) {
-    if (n === t.status) return;
-    t.status = n;
-    if (n === 2 && !t.paid) {
+    const old = state.joy;
+    const outcome = moveMission(t, n, state);
+    if (outcome === "unchanged") return;
+    if (outcome === "rewarded") {
       party = 26;
-      t.paid = true;
-      state.money += 20;
-      let old = state.joy;
-      state.joy = Math.min(100, state.joy + 20);
       say(
         "✓ " +
           t.title +
@@ -1739,16 +772,6 @@ import { sync } from "./client.js";
       );
     refresh();
   }
-  // Calendar days use UTC ordinals built from the local civil date.
-  const todayDate = new Date();
-  const today = Math.floor(
-    Date.UTC(
-      todayDate.getFullYear(),
-      todayDate.getMonth(),
-      todayDate.getDate(),
-    ) / 86400000,
-  );
-  const monday = today - ((todayDate.getDay() + 6) % 7);
   let week = monday;
   const dateOf = (n) => new Date(n * 86400000);
   const label = (n, opts = { day: "numeric", month: "short" }) =>
@@ -1768,117 +791,6 @@ import { sync } from "./client.js";
     current = 0,
     archived = false,
     compact = window.innerWidth <= 720;
-  const goals = [
-    "Mettre en ligne la nouvelle page d’accueil",
-    "Préparer la bêta privée",
-    "Organiser les travaux de janvier",
-  ];
-  tasks.forEach((t, i) =>
-    Object.assign(t, {
-      owner: [0, 0, 1, 2, 1, 0][i % 6],
-      priority: [0, 1, 0, 2, 1][i % 5],
-      due: [0, 0, 1, 2, 0][i % 5],
-      source: null,
-    }),
-  );
-  const meetings = [
-    {
-      title: "Point d’équipe",
-      day: 0,
-      hour: 9,
-      project: 0,
-      people: "Lina, Noé",
-      body: "Faire le point sur le menu mobile.",
-    },
-    {
-      title: "Revue design",
-      day: 0,
-      hour: 11,
-      project: 0,
-      people: "Lina",
-      body: "Valider la page d’accueil et les illustrations.",
-    },
-    {
-      title: "Démo client",
-      day: 0,
-      hour: 15,
-      project: 0,
-      people: "Lina, client",
-      body: "Présenter la navigation mobile.",
-    },
-    {
-      title: "Sprint mobile",
-      day: 1,
-      hour: 10,
-      project: 1,
-      people: "Noé",
-      body: "Choisir les tests de la bêta.",
-    },
-    {
-      title: "Recette web",
-      day: 2,
-      hour: 14,
-      project: 0,
-      people: "Lina, Noé",
-      body: "Lister les anomalies restantes.",
-    },
-    {
-      title: "Bilan",
-      day: 3,
-      hour: 11,
-      project: 1,
-      people: "Noé",
-      body: "Bilan de la semaine.",
-    },
-  ];
-  const notes = [
-    {
-      title: "Décisions de la revue design",
-      body: `On garde le menu compact sur mobile. Le bouton de contact reste visible dès le premier écran.
-
-À vérifier avant la démo
-• Tester la navigation à 375 px de large.
-• Vérifier le contraste du bouton sur fond rose.`,
-      project: 0,
-      pin: true,
-      event: meetings[1],
-      ticket: tasks[0],
-    },
-    {
-      title: "Plan de la démo",
-      body: "Commencer par le parcours mobile. Montrer ensuite la nouvelle page d’accueil sur ordinateur. Garder dix minutes pour les questions.",
-      project: 0,
-      event: meetings[2],
-    },
-    {
-      title: "Pistes graphiques",
-      body: "Retenir deux illustrations de la forêt et une version nocturne de la ville.",
-      project: 0,
-    },
-    {
-      title: "Bêta privée",
-      body: "Inviter les premiers testeurs après la validation des notifications.",
-      project: 1,
-      ticket: tasks[6],
-    },
-    {
-      title: "Bureau",
-      body: "Mesurer la place disponible devant la fenêtre.",
-      project: 2,
-    },
-  ];
-  notes.forEach((n) => {
-    n.images = [];
-    n.archived = false;
-  });
-  const slots = [
-    { day: 0, hour: 10, task: tasks[0] },
-    { day: 1, hour: 14, task: tasks[2] },
-    { day: 2, hour: 10, task: tasks[6] },
-  ];
-  meetings.forEach((e) => (e.day += monday));
-  slots.forEach((e) => (e.day += monday));
-  tasks.forEach((t) => (t.due += monday));
   function sel(root, label, options, value, fn) {
     const s = el(root, "select");
     s.setAttribute("aria-label", label);
@@ -1912,9 +824,9 @@ import { sync } from "./client.js";
     cv.height = 85;
     const old = theme;
     theme = [0, 2, 1][p % 3];
-    seed = 52;
-    C = cv.getContext("2d");
-    let g = C.createLinearGradient(0, 0, 0, 85);
+    scene.seed = 52;
+    scene.context = cv.getContext("2d");
+    let g = scene.context.createLinearGradient(0, 0, 0, 85);
     g.addColorStop(0, pick("#688dbc", "#201444", "#69259d"));
     g.addColorStop(0.68, pick("#ffd98d", "#db779f", "#ff81ad"));
     g.addColorStop(1, pick("#799a7e", "#905ab8", "#ffac61"));
@@ -1947,7 +859,7 @@ import { sync } from "./client.js";
     } else
       for (let j = 0; j < 29; j++)
         city(j * 16, 31 + random(41), 17, 51, !!(j % 2));
-    C = ctx;
+    scene.context = ctx;
     theme = old;
     const txt = el(zone, "div");
     el(txt, "span", "", sub);
@@ -2182,69 +1094,6 @@ import { sync } from "./client.js";
     }
     draw();
   }
-  function files(form, existing) {
-    let pending = 0;
-    function attach(file) {
-      if (
-        !/^image\/(jpeg|png|gif|webp|avif)$/i.test(file.type) ||
-        file.size > 4000000
-      ) {
-        say("Image incompatible ou supérieure à 4 Mo.");
-        return;
-      }
-      const reader = new FileReader();
-      pending++;
-      form.querySelector("[type=submit]").disabled = true;
-      reader.onload = () => {
-        images.push(reader.result);
-        previews();
-      };
-      reader.onerror = () => say("Impossible de lire cette image");
-      reader.onloadend = () => {
-        if (!--pending) form.querySelector("[type=submit]").disabled = false;
-      };
-      reader.readAsDataURL(file);
-    }
-    const images = [...(existing || [])],
-      gallery = el(form, "div", "row");
-    form.onpaste = (e) => {
-      const pics = Array.from(e.clipboardData?.files || []).filter((f) =>
-        f.type.startsWith("image/"),
-      );
-      if (pics.length) {
-        e.preventDefault();
-        pics.forEach((f) => attach(f));
-        previews();
-      }
-    };
-    function previews() {
-      gallery.replaceChildren();
-      images.forEach((url, i) => {
-        const b = button(gallery, "", "", () => {
-          images.splice(i, 1);
-          previews();
-        });
-        const img = el(b, "img");
-        img.src = url;
-        img.alt = "Image " + (i + 1);
-        el(b, "small", "", " Retirer ×");
-      });
-    }
-    previews();
-    const bar = el(form, "div", "split"),
-      up = el(bar, "label", "file", "＋ Images"),
-      file = el(up, "input");
-    file.type = "file";
-    file.accept = "image/*";
-    file.multiple = true;
-    file.onchange = () => {
-      for (const f of file.files) if (f.type.startsWith("image/")) attach(f);
-      previews();
-      file.value = "";
-    };
-    el(bar, "button", "primary", "Enregistrer").type = "submit";
-    return images;
-  }
   function editor(t = null, source = null, isJira = false) {
     panel(
       t?.key
@@ -2297,7 +1146,7 @@ import { sync } from "./client.js";
     free.forEach((z, i) => plan.add(new Option(stamp(z), String(i + 1))));
     const old = slots.find((a) => a.task === t);
     if (old) plan.value = String(1 + free.findIndex((z) => same(z, old)));
-    const imgs = files(f, t?.images || source?.images);
+    const imgs = files(f, t?.images || source?.images, say);
     if (t) {
       let links = el(tray, "div", "row space");
       notes
@@ -2311,24 +1160,20 @@ import { sync } from "./client.js";
     f.onsubmit = (e) => {
       e.preventDefault();
       if (!title.value.trim()) return;
-      const obj = t || {
-        key: isJira ? "DEMO-" + (tasks.length + 1) : "",
-        status: 0,
-        paid: false,
+      const obj = planner.saveMission(t, {
         source,
-      };
-      Object.assign(obj, {
-        title: title.value.trim(),
-        project: +p.value === projects.length ? -1 : +p.value,
-        note: note.value,
-        images: imgs,
-        priority: +pr.value,
-        owner: +ow.value,
-        due: due.valueAsNumber / 86400000,
+        isJira,
+        time: free[+plan.value - 1],
+        fields: {
+          title: title.value.trim(),
+          project: +p.value === projects.length ? -1 : +p.value,
+          note: note.value,
+          images: imgs,
+          priority: +pr.value,
+          owner: +ow.value,
+          due: due.valueAsNumber / 86400000,
+        },
       });
-      if (!t) tasks.push(obj);
-      if (old) slots.splice(slots.indexOf(old), 1);
-      if (+plan.value) slots.push({ ...free[+plan.value - 1], task: obj });
       if (obj.project >= 0 && view === "projects" && tab === 0)
         project = obj.project;
       resetFilters();
@@ -2535,19 +1380,18 @@ import { sync } from "./client.js";
       "select",
       ["Aucun", ...tickets.map((t) => (t.key ? t.key + " · " : "") + t.title)],
     );
-    const images = files(f, n?.images);
+    const images = files(f, n?.images, say);
     f.onsubmit = (e) => {
       e.preventDefault();
       if (!title.value.trim()) return;
-      const obj = n || { project: pid, archived: false };
-      Object.assign(obj, {
+      const obj = planner.saveNote(n, {
+        project: pid,
         title: title.value.trim(),
         body: body.value,
         images,
         event: events[+ev.value - 1],
         ticket: tickets[+tk.value - 1],
       });
-      if (!n) notes.unshift(obj);
       openNote(obj);
       say("Note enregistrée dans " + projects[pid]);
     };
@@ -2555,25 +1399,8 @@ import { sync } from "./client.js";
   function stamp(a) {
     return label(a.day) + " · " + a.hour + " h – " + (a.hour + 1) + " h";
   }
-  function same(a, b) {
-    return a.day === b.day && a.hour === b.hour;
-  }
-  function available(task = null, event = null) {
-    const free = [];
-    for (let d = week; d < week + 7; d++)
-      for (let hour = 9; hour < 18; hour++) {
-        let a = { day: d, hour };
-        if (
-          !meetings.some((e) => e !== event && same(a, e)) &&
-          !slots.some((s) => s.task !== task && same(a, s))
-        )
-          free.push(a);
-      }
-    const prior = event || slots.find((z) => z.task === task);
-    if (prior && !free.some((z) => same(z, prior)))
-      free.push({ day: prior.day, hour: prior.hour });
-    return free;
-  }
+  const available = (task, event) =>
+    availableSlots({ meetings, slots, week }, task, event);
   function meetingRow(m) {
     const line = el(work, "div", "split blank space");
     button(line, "details", stamp(m) + " · " + m.title, () => meetingEdit(m));
@@ -2618,14 +1445,12 @@ import { sync } from "./client.js";
     f.onsubmit = (e) => {
       e.preventDefault();
       if (!title.value.trim()) return;
-      const obj = m || {};
-      Object.assign(obj, free[+slot.value], {
+      const obj = planner.saveMeeting(m, free[+slot.value], {
         title: title.value.trim(),
         project: +p.value,
         people: people.value,
         body: body.value,
       });
-      if (!m) meetings.push(obj);
       day = obj.day;
       close();
       say("Réunion de démo enregistrée · " + stamp(obj));

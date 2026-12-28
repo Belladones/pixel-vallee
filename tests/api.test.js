@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { randomBytes } from "node:crypto";
-import { api } from "./api.js";
-import { front } from "./front.js";
-import { encode, decode } from "./client.js";
-import { config } from "./config.js";
+import { api } from "../api.js";
+import { front } from "../front.js";
+import { encode, decode } from "../src/web/application/codec.js";
+import { config } from "../src/server/config.js";
 
 const data = {
   projects: ["Test"],

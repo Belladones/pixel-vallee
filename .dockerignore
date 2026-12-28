@@ -1,0 +1,7 @@
+*
+!package*.json
+!api.js
+!front.js
+!start.js
+!src/
+!src/**
